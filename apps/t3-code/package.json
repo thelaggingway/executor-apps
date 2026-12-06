@@ -1,0 +1,11 @@
+{
+  "name": "t3-code",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "T3 Code"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.150"
+  }
+}
