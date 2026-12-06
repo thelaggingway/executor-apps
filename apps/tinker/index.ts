@@ -19,6 +19,7 @@ import {
   parseTinkerJsonResponse,
   tinkerProvider,
 } from "./provider.js";
+import { tinkerSkill } from "./skills.js";
 
 const icons = [
   {
@@ -804,6 +805,7 @@ function createTinkerRouter(account: TinkerAccount) {
 export default defineApp(requirements, async ({ user, signal }) => {
   const accounts = user?.accounts.tinker ?? [];
   return {
+    skills: [await tinkerSkill],
     tools: router(
       await accountRouter(accounts, (account) => createTinkerRouter(account), { signal }),
       {

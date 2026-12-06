@@ -3,6 +3,7 @@ import { mcpRouter } from "apps/mcp";
 import { always } from "apps/operations/approval";
 import { createHubRouter } from "./hub.js";
 import { huggingface, url } from "./provider.js";
+import { huggingfaceSkill } from "./skills.js";
 
 const icons = [
   {
@@ -33,6 +34,7 @@ const kinds = {
 export default defineApp(requirements, async ({ user, cache, signal }) => {
   const accounts = user?.accounts.huggingface ?? [];
   return {
+    skills: [await huggingfaceSkill],
     tools: router(
       {
         mcp: router(
