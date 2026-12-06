@@ -1,0 +1,8 @@
+{
+  "name": "gemini-notebook",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "apps": "0.0.1-beta.150"
+  }
+}

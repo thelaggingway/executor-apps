@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Leak & hygiene check
+        env:
+          LEAK_CHECK_EXTRA_TERMS: ${{ secrets.LEAK_TERMS }}
+        run: node scripts/leak-check.mjs
+      - name: Typecheck all apps & verify framework pin
+        run: node scripts/typecheck-all.mjs

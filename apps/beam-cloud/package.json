@@ -1,0 +1,11 @@
+{
+  "name": "beam-cloud",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Beam Cloud"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.150"
+  }
+}

@@ -1,0 +1,64 @@
+# Executor Apps
+
+A curated monorepo of self-contained, production-ready custom apps for [Executor](https://executor.sh) (`apps@0.0.1-beta.150`).
+
+Each directory under `apps/<slug>/` is **100% self-contained** (zero cross-folder runtime imports), so you can deploy or publish any app directly with `executor apps create` / `executor apps deploy`.
+
+---
+
+## Included Apps
+
+| App | Path | Surface | Auth | Highlights |
+| :--- | :--- | :--- | :--- | :--- |
+| **Beam Cloud** | [`apps/beam-cloud`](./apps/beam-cloud) | Hybrid MCP + REST + VM/Desktop | Workspace API token | Persistent VMs (lifecycle, fork, snapshots, templates, Docker, pure-HTTP Desktop GUI automation), Workspace MCP, Workspace REST, Gateway/Pods/Sandboxes, Tasks v2, Hosted Inference. Denies workspace API token management; gates destructive deletes and raw writes for user approval. |
+| **Gemini Notebook** | [`apps/gemini-notebook`](./apps/gemini-notebook) | REST (`notebook.googleapis.com/v1`) | Google OAuth2 | List/get/create/update notebooks and add web/YouTube (`createWeb`), text (`createText`), or file (`uploadFile`) sources, with bundled agent skill. |
+| **Hugging Face** | [`apps/huggingface`](./apps/huggingface) | Hybrid MCP + Hub REST | HF Access Token | Official Hugging Face remote MCP server + Hub REST tools for models, datasets, Spaces, papers, and repos. |
+| **InstaBox** | [`apps/instabox`](./apps/instabox) | Hybrid MCP + REST v1 + React UI | Workspace API key | `overview`, core MCP tools, 43 extended REST v1 tools (patch/resize/wake/fork/restore/logs/metrics/ports/files/SSH/desktop/snapshots/secrets/GPU queue), and a custom React dashboard. |
+| **Orble API** | [`apps/orble-api`](./apps/orble-api) | REST (`v1` + `daytona` + `e2b`) | Project-scoped or unscoped API key | Full project-scoped Orble `/v1` API (boxes, exec, files, ports, snapshots, Pro egress/networks/secrets/SSH keys) plus Daytona-compatible and E2B-compatible routers *(note: Daytona/E2B endpoints require an unscoped key)*. |
+| **Tinker** | [`apps/tinker`](./apps/tinker) | REST + OpenAI-compatible | Tinker API key | Training run inspection, checkpoints, sampler, usage, and OpenAI-compatible chat/completions endpoints. |
+
+---
+
+## Default Safety Guardrails
+
+All cloud-infrastructure apps (`beam-cloud`, `instabox`, `orble-api`, `tinker`) ship with safe public defaults in their `policy.ts` / tool definitions:
+* **Destructive deletions** (deleting VMs, boxes, machines, sandboxes, checkpoints, or raw `DELETE` escape hatches) require interactive **`user-approval`** (or are **`denied`** for high-blast-radius resources like snapshots/secrets/keys).
+* **Workspace API token management** in `beam-cloud` is **`denied`** upfront at both router and policy layers.
+* Customize each app's `policy.ts` if your team wants stricter or looser rules.
+
+---
+
+## Deploying an App
+
+1. Check the exact `apps` framework version your Executor host runs:
+   ```bash
+   executor apps framework
+   ```
+2. Create and deploy any app directly from its folder:
+   ```bash
+   executor apps create --name "Beam Cloud" --files ./apps/beam-cloud
+   executor apps deploy --app <app-id> --files ./apps/beam-cloud
+   ```
+3. Link your provider credentials in the Executor UI / account connection flow.
+
+---
+
+## Architecture & Patterns
+
+* **[Zero-Key CLI Toolbox Pattern](./docs/zero-key-cli-toolbox.md)** — How to consolidate third-party CLIs and web/search/GPU tools onto a single auto-suspending cloud VM (on **Orble**, **Beam**, or **InstaBox**) using host-scoped secret interception so raw API keys never enter the VM.
+
+---
+
+## Maintainer Scripts
+
+| Command | What it does |
+| :--- | :--- |
+| `node scripts/typecheck-all.mjs` | Installs dependencies (if needed) and runs `tsc --noEmit` across every app under `apps/`. |
+| `node scripts/bump-framework.mjs <version>` | Updates `dependencies.apps` in every `apps/*/package.json` to `<version>`. |
+| `node scripts/leak-check.mjs` | Scans the repository and git history for live Executor IDs, real secret/token prefixes, non-placeholder emails, and local paths (supports `LEAK_CHECK_EXTRA_TERMS`). |
+
+---
+
+## License
+
+[MIT](./LICENSE)

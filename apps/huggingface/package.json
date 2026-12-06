@@ -1,0 +1,13 @@
+{
+  "name": "huggingface",
+  "description": "Hugging Face official remote MCP server: search models, datasets, Spaces, papers, docs, Jobs, and enabled Gradio Spaces.",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "apps": "0.0.1-beta.150",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  },
+  "executor": {
+    "title": "Hugging Face"
+  }
+}
