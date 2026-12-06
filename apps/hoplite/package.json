@@ -1,0 +1,11 @@
+{
+  "name": "hoplite",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Hoplite"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.150"
+  }
+}

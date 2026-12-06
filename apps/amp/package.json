@@ -1,0 +1,12 @@
+{
+  "name": "amp",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Amp"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.150",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}
