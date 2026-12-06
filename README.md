@@ -45,8 +45,9 @@ All cloud-infrastructure apps (`beam-cloud`, `instabox`, `orble-api`, `tinker`) 
 
 ---
 
-## Architecture & Patterns
+## Architecture, Directory & Patterns
 
+* **[Community Apps Directory](./DIRECTORY.md)** — Auto-curated, categorized index of real apps from the live [Executor Community Registry](https://executor.sh/apps) (filtering out default-scaffold test publishes).
 * **[Zero-Key CLI Toolbox Pattern](./docs/zero-key-cli-toolbox.md)** — How to consolidate third-party CLIs and web/search/GPU tools onto a single auto-suspending cloud VM (on **Orble**, **Beam**, or **InstaBox**) using host-scoped secret interception so raw API keys never enter the VM.
 
 ---
@@ -58,6 +59,7 @@ All cloud-infrastructure apps (`beam-cloud`, `instabox`, `orble-api`, `tinker`) 
 | `node scripts/typecheck-all.mjs` | Installs dependencies (if needed) and runs `tsc --noEmit` across every app under `apps/`. |
 | `node scripts/bump-framework.mjs <version>` | Updates `dependencies.apps` in every `apps/*/package.json` to `<version>`. |
 | `node scripts/leak-check.mjs` | Scans the repository and git history for live Executor IDs, real secret/token prefixes, non-placeholder emails, and local paths (supports `LEAK_CHECK_EXTRA_TERMS`). |
+| `node scripts/sync-directory.mjs` | Refreshes `DIRECTORY.md` from `executor apps catalog`, filtering out unnamed/default test publishes and categorizing real community apps. |
 
 ---
 
