@@ -1,0 +1,11 @@
+{
+  "name": "capy",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Capy"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.150"
+  }
+}

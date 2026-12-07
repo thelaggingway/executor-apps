@@ -1,0 +1,11 @@
+{
+  "name": "tasks",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Tasks"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.150"
+  }
+}
