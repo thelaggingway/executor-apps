@@ -1,4 +1,5 @@
 import {
+  appInterval,
   array,
   boolean,
   defineApp,
@@ -21,9 +22,11 @@ import { requirements } from "./provider.js";
 import { tasksSkill } from "./skills.js";
 
 type QCtx = QueryContext<typeof requirements>;
+type AppQCtx = QueryContext<typeof requirements, "app">;
 type MCtx = MutationContext<typeof requirements>;
+type AppMCtx = MutationContext<typeof requirements, "app">;
 type AppWCtx = WebhookContext<typeof requirements, "app">;
-type WfCtx = WorkflowContext<typeof requirements>;
+type AppWfCtx = WorkflowContext<typeof requirements, "app">;
 
 type AgentRow = {
   handle: string;
@@ -161,7 +164,7 @@ const recordDispatch = mutation(
       eventBody: string({ minLength: 1 }),
     }),
   },
-  async (ctx: MCtx, input) => {
+  async (ctx: AppMCtx, input) => {
     const now = Date.now();
     return ctx.sql.transaction(() => {
       const nextStatus =
@@ -219,7 +222,7 @@ const getAgentDefaults = query(
     description: "Read optional default dispatch metadata stored on a registered agent handle.",
     input: object({ handle: string({ minLength: 1 }) }),
   },
-  async (ctx: QCtx, { handle }) => {
+  async (ctx: AppQCtx, { handle }) => {
     const rows = ctx.sql
       .exec<{ metadata: string | null }>(
         "SELECT metadata FROM agents WHERE LOWER(handle) = LOWER(?) LIMIT 1",
@@ -239,7 +242,7 @@ const dispatchWake = workflow(
       "Durably dispatches an outbound wake call (T3 Bridge, Capy, Amp, Hoplite, Grok Bot Routine Webhook, or Slack nudge) using host-pinned zero-knowledge accounts.",
     input: DispatchWakeInput,
   },
-  async (ctx: WfCtx, input) => {
+  async (ctx: AppWfCtx, input) => {
     const agentDefaults = await ctx.step.runQuery("load-agent-defaults", getAgentDefaults, {
       handle: input.targetHandle,
     });
@@ -1161,6 +1164,93 @@ const tasksRetrigger = mutation(
   },
 );
 
+const tasksWatchdog = mutation(
+  {
+    description:
+      "Scheduled 5-minute watchdog: follows up on stale queued/dispatched tasks (>10m without progress) and retries dispatch_failed tasks (max 2 automatic nudges per task, zero LLM tokens).",
+    input: object({
+      staleMinutes: number().default(10),
+      maxNudges: number().default(2),
+    }),
+  },
+  async (ctx: AppMCtx, input) => {
+    const now = Date.now();
+    const staleCutoff = now - Math.max(3, Math.floor(input.staleMinutes)) * 60_000;
+    const failedCutoff = now - 3 * 60_000;
+    const maxNudges = Math.max(1, Math.min(5, Math.floor(input.maxNudges)));
+
+    const candidates = ctx.sql
+      .exec<TaskRow & { nudge_count: number }>(
+        `SELECT t.*,
+                (SELECT COUNT(*) FROM task_events e WHERE e.task_id = t.id AND e.kind = 'watchdog_nudge') AS nudge_count
+         FROM tasks t
+         WHERE t.status IN ('queued', 'dispatched')
+           AND (
+             (t.delivery_state = 'dispatch_failed' AND t.updated_at < CAST(? AS INTEGER))
+             OR (t.updated_at < CAST(? AS INTEGER))
+           )
+         ORDER BY t.updated_at ASC
+         LIMIT 10`,
+        failedCutoff,
+        staleCutoff,
+      )
+      .toArray()
+      .filter((row) => row.nudge_count < maxNudges);
+
+    const nudged: { taskId: string; assignee: string; attempt: number; reason: string }[] = [];
+
+    for (const task of candidates) {
+      const attempt = task.nudge_count + 1;
+      const reason =
+        task.delivery_state === "dispatch_failed"
+          ? `Auto-retry failed wake dispatch (attempt ${attempt}/${maxNudges})`
+          : `Follow-up nudge: no reply after ${Math.floor(input.staleMinutes)}m (attempt ${attempt}/${maxNudges})`;
+
+      ctx.sql.transaction(() => {
+        ctx.sql.exec("UPDATE tasks SET updated_at = ? WHERE id = ?", now, task.id);
+        ctx.sql.exec(
+          "INSERT INTO task_events (id, task_id, actor, kind, body, created_at) VALUES (?, ?, 'watchdog', 'watchdog_nudge', ?, ?)",
+          makeEventId(),
+          task.id,
+          reason,
+          now,
+        );
+      });
+
+      ctx.events.emit(
+        "task.assigned",
+        {
+          taskId: task.id,
+          title: task.title,
+          assignee: task.assignee,
+          createdBy: task.created_by,
+          priority: task.priority,
+          callbackTo: task.callback_to ?? "",
+        },
+        {
+          id: `${task.id}:nudge:${attempt}`,
+          filters: { assignee: task.assignee, priority: task.priority },
+        },
+      );
+
+      await triggerWakeWorkflow(ctx, {
+        taskId: task.id,
+        targetHandle: task.assignee,
+        eventKind: "assigned",
+        title: `[Follow-up #${attempt}] ${task.title}`,
+        summary: `${reason}\n\n${task.instructions.slice(0, 1000)}`,
+        priority: task.priority,
+        targetThreadId: task.target_thread_id ?? undefined,
+        dedupeSuffix: `wd-${attempt}-${now}`,
+      });
+
+      nudged.push({ taskId: task.id, assignee: task.assignee, attempt, reason });
+    }
+
+    return { checkedAt: now, nudgedCount: nudged.length, nudged };
+  },
+);
+
 // --- Inbound Webhook (T3 MCP Events, Capy, Hoplite, GitHub -> Agent Tasks) ---
 
 const EmptySchema = object({});
@@ -1368,6 +1458,7 @@ export default defineApp(requirements, async () => ({
       fail: tasksFail,
       cancel: tasksCancel,
       retrigger: tasksRetrigger,
+      watchdog: tasksWatchdog,
       recordDispatch,
       agents: router(
         {
@@ -1391,6 +1482,12 @@ export default defineApp(requirements, async () => ({
   ),
   workflows: {
     dispatchWake,
+  },
+  schedules: {
+    watchdog: appInterval({ minutes: 5 }, tasksWatchdog, {
+      staleMinutes: 10,
+      maxNudges: 2,
+    }),
   },
   webhooks: {
     inbound: inboundWebhook,
