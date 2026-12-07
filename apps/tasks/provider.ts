@@ -224,7 +224,7 @@ export const capy = defineProvider({
 
 export const grokWebhook = defineProvider({
   name: "Grok Bot Routine Webhook",
-  hosts: ["api.x.ai", "grok.com", "*.grok.com", "*.x.ai"],
+  hosts: ["api.x.ai", "grok.com", "*.grok.com", "*.x.ai", "api2.cursor.sh"],
   auth: {
     webhook: secrets({
       label: "Grok Routine Webhook",
