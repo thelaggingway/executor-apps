@@ -2,7 +2,7 @@ import { fileSkill } from "apps/skills";
 
 const SKILL_MD = `---
 name: tasks
-description: "Operate the unified cross-platform Agent Tasks bus across T3 Code (lucky-fox, clever-otter, noble-meerkat), Capy (Yamamoto Chief of Staff + crew), AmpCode, Hoplite, Grok Bot, OpenAI dots, Gemini Web, Muse, and Mistral Vibe. Covers task delegation, automatic threadId capture, agent handle defaults, changing defaults, MCP Events, inbound webhooks, and ultra-compact scheduled polling."
+description: "Operate the unified cross-platform Agent Tasks bus across T3 Code (lucky-fox, clever-otter), Capy (Yamamoto Chief of Staff + crew), AmpCode, Hoplite, Grok Bot, OpenAI dots, Gemini Web, Muse, and Mistral Vibe. Covers task delegation, automatic threadId capture, agent handle defaults, changing defaults, MCP Events, inbound webhooks, and ultra-compact scheduled polling."
 ---
 
 # Agent Tasks — Cross-Platform Delegation & Wake Bus
@@ -36,7 +36,6 @@ Call \`tools.tasks.agents.list({})\` for the live source of truth. Standard hand
 | --- | --- | --- | --- |
 | \`t3:lucky-fox\` | T3 Code | \`control_api\` | Starts a thread in the \`Agent\` container project on \`antigravity\` / \`gemini-4-neon\` (\`thought_level: "medium"\`) |
 | \`t3:clever-otter\` | T3 Code | \`control_api\` | Starts a thread in the \`projects\` container project on \`claudeAgent\` / \`claude-sonnet-5-5\` (\`effort: "high"\`) |
-| \`t3:noble-meerkat\` | T3 Code | \`control_api\` | Starts a thread in the \`projects\` container project on \`codex\` / \`gpt-6.2-sol\` (\`reasoningEffort: "medium"\`) |
 | \`capy\` | Capy | \`control_api\` | Messages your Chief-of-Staff Captain thread directly (\`defaultThreadId\`) |
 | \`capy:crew\` | Capy | \`control_api\` | Spawns a fresh \`small\` crew thread reporting to your Captain (\`captainId\`) |
 | \`hoplite\` | Hoplite | \`control_api\` | Starts a thread in Hoplite's \`sandbox\` project |

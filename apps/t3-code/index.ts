@@ -24,7 +24,7 @@ interface FetchCtx {
   readonly signal: AbortSignal;
 }
 
-const ENV_DESC = "Target environment key configured on your T3 Bridge (omit for the bridge default).";
+const ENV_DESC = "Target T3 Code VPS environment: `lucky-fox` (default) or `clever-otter` (`noble-meerkat` is ring-fenced & detached).";
 
 function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
   const sp = new URLSearchParams();
@@ -89,7 +89,7 @@ function createEnvironmentsRouter(account: T3BridgeAccount) {
   return router({
     list: query(
       {
-        description: "Check reachability, T3 server version, environmentId, and scoped token expiry across configured environments.",
+        description: "Check reachability, T3 server version, environmentId, and scoped token expiry for all 3 VPSes.",
         input: object({}),
       },
       (ctx) => bridgeRequest(ctx, account, "GET", "/v1/environments"),
@@ -101,13 +101,17 @@ function createCapabilitiesRouter(account: T3BridgeAccount) {
   return router({
     list: query(
       {
-        description: "List enabled T3 Code agent providers, available models, and model options on an environment.",
+        description:
+          "List enabled T3 Code agent providers (Antigravity, Claude, Codex, OpenCode, Pi, Perch, Mistral Vibe), available models, and model options on a VPS.",
         input: object({
           env: string({ description: ENV_DESC }).optional(),
           provider: string({
-            description: "Optional provider filter substring (e.g. `claude`, `codex`, `antigravity`, `opencode`, `pi`).",
+            description:
+              "Optional provider filter substring (e.g. `claude`, `codex`, `antigravity`, `opencode`, `pi`, `perch`, `mistral`).",
           }).optional(),
-          q: string({ description: "Optional model id/name substring filter." }).optional(),
+          q: string({
+            description: "Optional model id/name substring filter (e.g. `opus`, `gpt-6`, `gemini-4`, `bifrost`).",
+          }).optional(),
           maxModels: number({ description: "Max models returned per provider (1-200, default 25)." }).optional(),
         }),
       },
@@ -128,7 +132,7 @@ function createProjectsRouter(account: T3BridgeAccount) {
   return router({
     list: query(
       {
-        description: "List registered T3 Code projects on an environment, optionally filtered by title or workspace path.",
+        description: "List registered T3 Code projects on a VPS, optionally filtered by title or workspace path.",
         input: object({
           env: string({ description: ENV_DESC }).optional(),
           q: string({ description: "Optional substring filter on project title or workspaceRoot." }).optional(),
@@ -142,11 +146,11 @@ function createProjectsRouter(account: T3BridgeAccount) {
 
     add: mutation(
       {
-        description: "Register an existing folder on a target server as a T3 Code project.",
+        description: "Register an existing folder on a VPS as a T3 Code project.",
         input: object({
           env: string({ description: ENV_DESC }).optional(),
           title: string({ description: "Display title for the project.", minLength: 1 }),
-          workspaceRoot: string({ description: "Absolute path on the target server.", minLength: 1 }),
+          workspaceRoot: string({ description: "Absolute path on the target VPS.", minLength: 1 }),
           createWorkspaceRootIfMissing: boolean({
             description: "Create the directory if it does not exist yet (default false).",
           }).optional(),
@@ -171,7 +175,7 @@ function createThreadsRouter(account: T3BridgeAccount) {
   return router({
     list: query(
       {
-        description: "List T3 Code threads newest-first on an environment, with optional filters by project, status, or title.",
+        description: "List T3 Code threads newest-first on a VPS, with optional filters by project, status, or title.",
         input: object({
           env: string({ description: ENV_DESC }).optional(),
           projectId: string({ description: "Filter to a specific projectId." }).optional(),
@@ -198,7 +202,7 @@ function createThreadsRouter(account: T3BridgeAccount) {
 
     search: query(
       {
-        description: "Full-text search across thread titles and messages on an environment.",
+        description: "Full-text search across thread titles and messages on a VPS.",
         input: object({
           env: string({ description: ENV_DESC }).optional(),
           q: string({ description: "Search query string.", minLength: 1 }),
@@ -257,27 +261,31 @@ function createThreadsRouter(account: T3BridgeAccount) {
     start: mutation(
       {
         description:
-          "Start a new T3 Code thread with an explicit agent provider, model, optional reasoning options, and optional isolated git worktree/branch.",
+          "Start a new T3 Code thread on a VPS with an explicit agent provider, model, optional reasoning options, and optional isolated git worktree/branch.",
         input: object({
           env: string({ description: ENV_DESC }).optional(),
           projectId: string({ description: "Target projectId (from `projects.list`).", minLength: 1 }),
           message: string({ description: "Initial prompt/instructions for the agent.", minLength: 1 }),
           provider: string({
-            description: "Provider instanceId (e.g. `claudeAgent`, `codex`, `antigravity`, `opencode`, `pi`). Default `claudeAgent`.",
+            description:
+              "Provider instanceId (e.g. `claudeAgent`, `codex`, `antigravity`, `opencode`, `pi`, `acpRegistry_perch`, `acpRegistry_mistral_vibe`). Default `claudeAgent`.",
           }).optional(),
           model: string({
-            description: "Exact model slug from `capabilities.list`.",
+            description:
+              "Exact model slug from `capabilities.list` (e.g. `claude-opus-5-5`, `gpt-6.2-sol`, `gemini-4-neon`).",
             minLength: 1,
           }),
           options: record(json()).optional(),
           title: string({ description: "Optional thread title (defaults to first line of message)." }).optional(),
           generateTitle: boolean({ description: "Auto-generate a title from the message." }).optional(),
           runtimeMode: string({
-            description: "Runtime permission mode: `approval-required`, `auto-accept-edits`, `auto`, or `full-access` (default).",
+            description:
+              "Runtime permission mode: `approval-required`, `auto-accept-edits`, `auto`, or `full-access` (default).",
           }).optional(),
           interactionMode: string({ description: "`default` (default) or `plan`." }).optional(),
           worktreeBaseRef: string({
-            description: "Optional git ref (e.g. `origin/main` or `main`) to create an isolated git worktree for this thread.",
+            description:
+              "Optional git ref (e.g. `origin/main` or `main`) to create an isolated git worktree for this thread.",
           }).optional(),
           branch: string({ description: "Optional git branch name for the worktree or checkout." }).optional(),
           startFromOrigin: boolean({ description: "Fetch and branch from origin when creating a worktree." }).optional(),
@@ -336,7 +344,8 @@ function createThreadsRouter(account: T3BridgeAccount) {
 
     stop: mutation(
       {
-        description: "Stop a running T3 Code thread turn (graceful stop by default, or `force: true` to force-stop its agent process).",
+        description:
+          "Stop a running T3 Code thread turn (graceful stop by default, or `force: true` to force-stop its agent process).",
         input: object({
           env: string({ description: ENV_DESC }).optional(),
           threadId: string({ description: "Thread ID to stop.", minLength: 1 }),
@@ -381,7 +390,7 @@ const requirements = {
 const overview = query(
   {
     description:
-      "Fleet-wide (or single-env) status snapshot: reachability, project & thread counts by status, active/waiting/failed threads with T3 links, and scoped token expiry.",
+      "Fleet-wide (or single-VPS) status snapshot: reachability, project & thread counts by status, active/waiting/failed threads with T3 links, and scoped token expiry.",
     input: object({
       env: string({ description: `Optional single environment filter. ${ENV_DESC}` }).optional(),
     }),
@@ -414,7 +423,7 @@ export default defineApp(requirements, async (ctx) => {
         await accountRouter(accounts, async (a) => withApprovals(createEnvironmentsRouter(a), policy), {
           signal: ctx.signal,
         }),
-        { title: "T3 Code Environments", description: "Reachability, server version, and token expiry across hosts." },
+        { title: "T3 Code Environments", description: "Reachability, server version, and token expiry across VPSes." },
       ),
       capabilities: router(
         await accountRouter(accounts, async (a) => withApprovals(createCapabilitiesRouter(a), policy), {
@@ -426,7 +435,7 @@ export default defineApp(requirements, async (ctx) => {
         await accountRouter(accounts, async (a) => withApprovals(createProjectsRouter(a), policy), {
           signal: ctx.signal,
         }),
-        { title: "T3 Code Projects", description: "List and register T3 Code projects on a host." },
+        { title: "T3 Code Projects", description: "List and register T3 Code projects on a VPS." },
       ),
       threads: router(
         await accountRouter(accounts, async (a) => withApprovals(createThreadsRouter(a), policy), {

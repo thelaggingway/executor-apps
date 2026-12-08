@@ -90,7 +90,7 @@ export async function dispatchToLinkedAccount(
   const promptText = `[Executor Task ${input.taskId} | ${input.eventKind}] ${input.title}\n\n${input.summary}\n\nUse Executor \`tasks.get({ taskId: "${input.taskId}" })\` for full details and \`tasks.complete\` / \`tasks.comment\` to report back.`;
 
   try {
-    // 1. T3 Code fleet (handles like `t3:lucky-fox`, `t3:clever-otter`, `t3:noble-meerkat`)
+    // 1. T3 Code fleet (handles like `t3:lucky-fox`, `t3:clever-otter`; `noble-meerkat` is ring-fenced & detached)
     if (lower.startsWith("t3:") || lower === "t3") {
       const bridge = accounts.t3Bridge[0];
       if (!bridge) {
