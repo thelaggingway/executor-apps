@@ -11,14 +11,14 @@ Operate T3 Code across the 2 always-on VPS environments through the auth-gated T
 
 - **\`lucky-fox\`** *(default)* — main agent host (Claude, Codex, Antigravity, OpenCode + 78 Bifrost models, Pi + 78 Bifrost models, Perch, Mistral Vibe)
 - **\`clever-otter\`** — secondary VPS (\`infra-fleet\`, \`gpu-ops\`, etc.)
-- **\`noble-meerkat\`** *(Gateway Server)* & **\`omarchy-yoga\`** *(laptop)* — intentionally excluded to preserve the ring-fenced security boundary.
+- **\`noble-meerkat\`** *(Gateway Server)* & **\`omarchy-yoga\`** *(laptop)* — intentionally excluded from \`t3-bridge\` to preserve the ring-fenced security boundary. *(Note: \`lucky-fox\`, \`clever-otter\`, and \`noble-meerkat\` hold server-enforced \`read-only\` (\`orchestration:read\`) T3 linked-environment access to \`omarchy-yoga\` while the laptop's T3 Code app is open; \`t3-bridge\` itself targets only \`lucky-fox\` and \`clever-otter\`.)*
 
 ## Tool Map & Guardrails
 
 | Router / Tool | Purpose | Approval |
 | --- | --- | --- |
 | \`overview\` | Fleet-wide (or single-VPS) health, project/thread counts, active/waiting/failed threads + T3 links, token expiry | Auto-approved |
-| \`environments.list\` | Reachability, T3 server version, \`environmentId\`, and \`daysUntilExpiry\` for all 3 VPSes | Auto-approved |
+| \`environments.list\` | Reachability, T3 server version, \`environmentId\`, and \`daysUntilExpiry\` for the connected VPSes | Auto-approved |
 | \`capabilities.list\` | Discover enabled providers, exact model slugs, and model options (\`effort\`, \`reasoningEffort\`, \`thought_level\`) | Auto-approved |
 | \`projects.list\` | List registered projects on an \`env\` (filterable by \`q\`) | Auto-approved |
 | \`projects.add\` | Register an existing VPS directory as a T3 project | \`user-approval\` |
