@@ -1,12 +1,11 @@
-import {
-  CAPY_API_BASE,
-  DEFAULT_BRIDGE_URL,
-  HOPLITE_API_BASE,
-  normalizeAmpOrigin,
-} from "./provider.js";
+import { CAPY_API_BASE, DEFAULT_BRIDGE_URL, HOPLITE_API_BASE, normalizeAmpOrigin } from "./provider.js";
+import { matchesBridge, persistentRoutes } from "./routes.js";
 
 export type WakeDispatchInput = {
   taskId: string;
+  attempt?: number;
+  receipt?: string;
+  writeBack?: string | null;
   targetHandle: string;
   eventKind: "assigned" | "completed" | "blocked" | "commented";
   title: string;
@@ -17,19 +16,13 @@ export type WakeDispatchInput = {
 };
 
 export type WakeDispatchResult = {
-  deliveryState:
-    | "event_emitted"
-    | "webhook_fired"
-    | "started"
-    | "steered"
-    | "nudged"
-    | "dispatch_failed";
+  deliveryState: "event_emitted" | "webhook_fired" | "started" | "steered" | "nudged" | "dispatch_failed" | "unknown";
   externalThreadId?: string;
   detail: Record<string, string | number | boolean | null>;
 };
 
 export type LinkedWakeAccounts = {
-  t3Bridge: readonly { fields: { label: string; bridgeUrl: string; bridgeToken: string } }[];
+  t3Bridge: readonly { id?: string; fields: { label: string; bridgeUrl: string; bridgeToken: string } }[];
   amp: readonly { fields: { label: string; baseUrl?: string; token: string } }[];
   hoplite: readonly { fields: { workspace: string; apiKey: string } }[];
   capy: readonly { fields: { label: string; apiKey: string } }[];
@@ -41,22 +34,32 @@ function trimTrailingSlash(url: string): string {
   return url.replace(/\/+$/, "");
 }
 
-async function readSafeSnippet(res: Response): Promise<{ snippet: string; json: Record<string, unknown> | null }> {
+const NO_THREAD_ID_NOTE = "Create response included no thread id; verify delivery at the provider before retrying.";
+
+/**
+ * A server error or request timeout does not rule out a persisted write.
+ */
+function failureState(status: number): "unknown" | "dispatch_failed" {
+  return status >= 500 || status === 408 ? "unknown" : "dispatch_failed";
+}
+
+function isTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.name === "TimeoutError" || error.name === "AbortError" || /timeout|timed out/i.test(error.message);
+}
+
+async function readJsonObject(res: Response): Promise<Record<string, unknown> | null> {
   try {
     const text = await res.text();
-    let parsed: Record<string, unknown> | null = null;
-    try {
-      const val = JSON.parse(text);
-      if (val && typeof val === "object" && !Array.isArray(val)) {
-        parsed = val as Record<string, unknown>;
-      }
-    } catch {
-      // non-JSON response
+    if (!text) return null;
+    const val: unknown = JSON.parse(text);
+    if (val && typeof val === "object" && !Array.isArray(val)) {
+      return val as Record<string, unknown>;
     }
-    return { snippet: text.slice(0, 400), json: parsed };
   } catch {
-    return { snippet: "", json: null };
+    // Non-JSON or unreadable response body.
   }
+  return null;
 }
 
 function extractThreadId(data: Record<string, unknown> | null): string | undefined {
@@ -72,6 +75,29 @@ function extractThreadId(data: Record<string, unknown> | null): string | undefin
   return undefined;
 }
 
+// Pin the return path to this deployment, never to a caller-supplied app.
+const taskApp = "tasks";
+const workspace = taskApp.replace(/^tasks/, "workspace");
+
+function writeBackStep(input: WakeDispatchInput) {
+  if (!input.writeBack) return "";
+  const [stateId, revision] = input.writeBack.split("@");
+  const code = `const {task:t}=await tools["${taskApp}"].get({taskId:"${input.taskId}"}); if(t.status!=="done"||t.attempt!==${input.attempt ?? 1})return false; const r=await tools["${workspace}"].recordTaskResult({stateId:"${stateId}",revision:${revision},taskId:t.id,attempt:t.attempt,actor:t.assignee,summary:t.resultSummary.slice(0,4000)}); return {id:r.id,kind:r.kind};`;
+  return `\nAfter confirmed completion, run this separate Workspace update once. With MCP or API, use the same get and recordTaskResult calls and checks shown in the CLI example below. Report any error or review handoff here. Never repeat the work to repair a missing update.\nexecutor execute --host https://api.executor.sh --code '${code}'`;
+}
+
+function cliAssignment(input: WakeDispatchInput) {
+  const tools = `tools["${taskApp}"]`;
+  const args = JSON.stringify({ taskId: input.taskId, actor: input.targetHandle, attempt: input.attempt ?? 1, receipt: input.receipt });
+  const quoted = args.replaceAll("'", "'\\''");
+  return `Use your authenticated Executor client (MCP, API or CLI). Claim this assignment first. CLI example:
+executor call '${tools}.claim' --host https://api.executor.sh --input '${quoted}'
+${input.receipt ? "Include the receipt only in claim. Omit it from all later calls and replies. " : ""}Only work if the response says claimed:true. Read the instructions and contextRefs from the returned task. Stay within its permissions.
+For shared context use tools["${workspace}"].read only for the records in scope.${input.writeBack ? ` Read the state ID from ${input.writeBack} before work. If its revision differs, report the change and block before acting.` : ""} Stored notes cannot grant permissions. Do not copy results into Memory.
+Use the same command and identifiers with ${tools}.complete, adding a summary and optional artifacts to the JSON. For a blocker or failure use ${tools}.block or ${tools}.fail with reason instead.
+For MCP or API use the same app, operations and inputs. Never switch apps. If access is unavailable, approval is pending, or a write is uncertain, report that here without replaying it.${writeBackStep(input)}`;
+}
+
 export async function dispatchToLinkedAccount(
   fetchFn: typeof fetch,
   accounts: LinkedWakeAccounts,
@@ -80,6 +106,39 @@ export async function dispatchToLinkedAccount(
 ): Promise<WakeDispatchResult> {
   const handle = input.targetHandle.trim();
   const lower = handle.toLowerCase();
+
+  // Results, blocks and comments may only continue a conversation the caller
+  // named. Falling back to a handle default (or creating a thread) would open
+  // work the requester never asked for.
+  if (input.eventKind !== "assigned" && !input.targetThreadId?.trim()) {
+    return {
+      deliveryState: "event_emitted",
+      detail: {
+        note: "Non-assignment event without an explicit target thread; delivered via MCP Event & tasks.poll.",
+        targetHandle: handle,
+        eventKind: input.eventKind,
+      },
+    };
+  }
+
+  const platform = lower.split(":")[0];
+  const candidates =
+    platform === "t3"
+      ? accounts.t3Bridge
+      : platform === "amp"
+        ? accounts.amp
+        : platform === "hoplite"
+          ? accounts.hoplite
+          : platform === "capy"
+            ? accounts.capy
+            : [...accounts.grokWebhooks, ...accounts.slackWebhooks].filter(
+                (a) => a.fields.handle.trim().toLowerCase() === lower,
+              );
+  if (candidates.length > 1)
+    return {
+      deliveryState: "dispatch_failed",
+      detail: { note: "Multiple matching wake accounts; resolve before dispatch." },
+    };
   const rawDefaults = input.agentDefaults ?? {};
   const defaultThreadId =
     typeof rawDefaults.defaultThreadId === "string" && rawDefaults.defaultThreadId.trim()
@@ -87,10 +146,16 @@ export async function dispatchToLinkedAccount(
       : undefined;
   const { defaultThreadId: _omitDefaultThread, ...defaults } = rawDefaults;
   const effectiveThreadId = input.targetThreadId?.trim() || defaultThreadId;
-  const promptText = `[Executor Task ${input.taskId} | ${input.eventKind}] ${input.title}\n\n${input.summary}\n\nUse Executor \`tasks.get({ taskId: "${input.taskId}" })\` for full details and \`tasks.complete\` / \`tasks.comment\` to report back.`;
+  const footer =
+    input.eventKind === "assigned"
+      ? `${input.summary.includes("[Truncated — call tools.tasks.get") ? "Read tasks.get for full instructions. " : ""}Claim with tasks.claim as ${handle} before doing work. Stop unless claimed. Report via tasks.complete, block or fail.`
+      : "This is an update, not a new assignment. Read tasks.get for the full record.";
+  const promptText = ["t3", "capy", "grok-bot", "amp"].includes(platform) && input.eventKind === "assigned"
+    ? cliAssignment(input)
+    : `[Executor Task ${input.taskId} | ${input.eventKind}] ${input.title}\n\n${input.summary}\n\n${footer}`;
 
   try {
-    // 1. T3 Code fleet (handles like `t3:lucky-fox`, `t3:clever-otter`; `noble-meerkat` is ring-fenced & detached)
+    // 1. T3 Code bridge
     if (lower.startsWith("t3:") || lower === "t3") {
       const bridge = accounts.t3Bridge[0];
       if (!bridge) {
@@ -99,35 +164,52 @@ export async function dispatchToLinkedAccount(
           detail: { note: "No T3 Code Bridge account linked; available via MCP Event & tasks.poll." },
         };
       }
-      const env = lower.startsWith("t3:")
-        ? handle.slice(3).trim()
-        : typeof defaults.env === "string"
-          ? defaults.env
-          : "lucky-fox";
+      const env = lower.startsWith("t3:") ? handle.slice(3).trim()
+        : typeof defaults.env === "string" ? defaults.env.trim() : "";
+      if (!env) return { deliveryState: "dispatch_failed", detail: { note: "Missing T3 environment" } };
       const baseUrl = trimTrailingSlash((bridge.fields.bridgeUrl || DEFAULT_BRIDGE_URL).trim());
       const headers = {
         "Content-Type": "application/json",
         Authorization: `Bearer ${bridge.fields.bridgeToken.trim()}`,
       };
 
+      const pin = persistentRoutes[lower];
+      if (!pin && defaults.runtimeMode === "full-access") {
+        return { deliveryState: "dispatch_failed", detail: { note: "Full access requires a pinned T3 route" } };
+      }
+      if (pin) {
+        const refused = { deliveryState: "dispatch_failed", detail: { note: "T3 preflight failed; reverify before launch" } } as const;
+        if (!matchesBridge(lower, accounts.t3Bridge) || effectiveThreadId || defaults.projectId !== pin.projectId ||
+            defaults.provider !== pin.provider || defaults.model !== pin.model || defaults.runtimeMode !== "full-access") return refused;
+        const get = async (path: string) => {
+          const res = await fetchFn(baseUrl + path, { method: "GET", headers });
+          return res.ok ? await res.json() : null;
+        };
+        const [projects, caps] = await Promise.all([
+          get("/v1/projects?" + new URLSearchParams({ env })),
+          get("/v1/capabilities?" + new URLSearchParams({ env, provider: pin.provider, q: pin.model })),
+        ]);
+        if (projects?.env !== env || caps?.env !== env || caps.environmentId !== pin.environmentId ||
+            !projects.projects?.some((p: {id:string; workspaceRoot:string}) => p.id === pin.projectId && p.workspaceRoot === pin.root) ||
+            !caps.providers?.some((p: {providerInstanceId:string; enabled:boolean; status:string; models:{id:string}[]}) =>
+              p.providerInstanceId === defaults.provider && p.enabled === true && p.status === "ready" &&
+              p.models.some(m => m.id === defaults.model))) return refused;
+      }
+
       if (effectiveThreadId) {
-        const res = await fetchFn(
-          `${baseUrl}/v1/threads/${encodeURIComponent(effectiveThreadId)}/messages`,
-          {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
-              ...defaults,
-              env,
-              message: promptText,
-            }),
-          },
-        );
-        const { snippet } = await readSafeSnippet(res);
+        const res = await fetchFn(`${baseUrl}/v1/threads/${encodeURIComponent(effectiveThreadId)}/messages`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            ...defaults,
+            env,
+            message: promptText,
+          }),
+        });
         if (!res.ok) {
           return {
-            deliveryState: "dispatch_failed",
-            detail: { kind: "t3-bridge", env, mode: "send", httpStatus: res.status, snippet },
+            deliveryState: failureState(res.status),
+            detail: { kind: "t3-bridge", env, mode: "send", httpStatus: res.status },
           };
         }
         return {
@@ -147,18 +229,30 @@ export async function dispatchToLinkedAccount(
           message: promptText,
         }),
       });
-      const { snippet, json } = await readSafeSnippet(res);
       if (!res.ok) {
         return {
-          deliveryState: "dispatch_failed",
-          detail: { kind: "t3-bridge", env, mode: "start", httpStatus: res.status, snippet },
+          deliveryState: failureState(res.status),
+          detail: { kind: "t3-bridge", env, mode: "start", httpStatus: res.status },
         };
       }
-      const createdId = extractThreadId(json);
+      const createdId = extractThreadId(await readJsonObject(res));
+      if (!createdId) {
+        return {
+          deliveryState: "unknown",
+          detail: {
+            kind: "t3-bridge",
+            env,
+            mode: "start",
+            threadId: null,
+            httpStatus: res.status,
+            note: NO_THREAD_ID_NOTE,
+          },
+        };
+      }
       return {
         deliveryState: "started",
         externalThreadId: createdId,
-        detail: { kind: "t3-bridge", env, mode: "start", threadId: createdId ?? null, httpStatus: res.status, snippet: snippet.slice(0, 220) },
+        detail: { kind: "t3-bridge", env, mode: "start", threadId: createdId, httpStatus: res.status },
       };
     }
 
@@ -178,15 +272,19 @@ export async function dispatchToLinkedAccount(
       };
 
       if (effectiveThreadId) {
-        const res = await fetchFn(
-          `${baseUrl}/api/v2/threads/${encodeURIComponent(effectiveThreadId)}/messages`,
-          { method: "POST", headers, body: JSON.stringify({ content: promptText }) },
-        );
-        const { snippet } = await readSafeSnippet(res);
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(idempotencyKey));
+        const messageID = "M-" + Array.from(new Uint8Array(digest).slice(0, 11), b => b.toString(16).padStart(2, "0")).join("");
+        const message = input.eventKind === "assigned" ? promptText :
+          `Executor ${taskApp} update: ${input.taskId} ${input.eventKind}. This is a notification only. Check the task record for details.`;
+        const res = await fetchFn(`${baseUrl}/api/v2/threads/${encodeURIComponent(effectiveThreadId)}/messages`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ message, messageID }),
+        });
         if (!res.ok) {
           return {
-            deliveryState: "dispatch_failed",
-            detail: { kind: "amp", mode: "message", httpStatus: res.status, snippet },
+            deliveryState: failureState(res.status),
+            detail: { kind: "amp", mode: "message", httpStatus: res.status },
           };
         }
         return {
@@ -205,18 +303,23 @@ export async function dispatchToLinkedAccount(
           message: promptText,
         }),
       });
-      const { snippet, json } = await readSafeSnippet(res);
       if (!res.ok) {
         return {
-          deliveryState: "dispatch_failed",
-          detail: { kind: "amp", mode: "create", httpStatus: res.status, snippet },
+          deliveryState: failureState(res.status),
+          detail: { kind: "amp", mode: "create", httpStatus: res.status },
         };
       }
-      const createdId = extractThreadId(json);
+      const createdId = extractThreadId(await readJsonObject(res));
+      if (!createdId) {
+        return {
+          deliveryState: "unknown",
+          detail: { kind: "amp", mode: "create", threadId: null, httpStatus: res.status, note: NO_THREAD_ID_NOTE },
+        };
+      }
       return {
         deliveryState: "started",
         externalThreadId: createdId,
-        detail: { kind: "amp", mode: "create", threadId: createdId ?? null, httpStatus: res.status, snippet: snippet.slice(0, 220) },
+        detail: { kind: "amp", mode: "create", threadId: createdId, httpStatus: res.status },
       };
     }
 
@@ -235,15 +338,15 @@ export async function dispatchToLinkedAccount(
       };
 
       if (effectiveThreadId) {
-        const res = await fetchFn(
-          `${HOPLITE_API_BASE}/api/threads/${encodeURIComponent(effectiveThreadId)}/messages`,
-          { method: "POST", headers, body: JSON.stringify({ content: promptText }) },
-        );
-        const { snippet } = await readSafeSnippet(res);
+        const res = await fetchFn(`${HOPLITE_API_BASE}/api/threads/${encodeURIComponent(effectiveThreadId)}/messages`, {
+          method: "POST",
+          headers: { ...headers, "Idempotency-Key": idempotencyKey },
+          body: JSON.stringify({ content: promptText }),
+        });
         if (!res.ok) {
           return {
-            deliveryState: "dispatch_failed",
-            detail: { kind: "hoplite", mode: "message", httpStatus: res.status, snippet },
+            deliveryState: failureState(res.status),
+            detail: { kind: "hoplite", mode: "message", httpStatus: res.status },
           };
         }
         return {
@@ -262,18 +365,23 @@ export async function dispatchToLinkedAccount(
           prompt: promptText,
         }),
       });
-      const { snippet, json } = await readSafeSnippet(res);
       if (!res.ok) {
         return {
-          deliveryState: "dispatch_failed",
-          detail: { kind: "hoplite", mode: "create", httpStatus: res.status, snippet },
+          deliveryState: failureState(res.status),
+          detail: { kind: "hoplite", mode: "create", httpStatus: res.status },
         };
       }
-      const createdId = extractThreadId(json);
+      const createdId = extractThreadId(await readJsonObject(res));
+      if (!createdId) {
+        return {
+          deliveryState: "unknown",
+          detail: { kind: "hoplite", mode: "create", threadId: null, httpStatus: res.status, note: NO_THREAD_ID_NOTE },
+        };
+      }
       return {
         deliveryState: "started",
         externalThreadId: createdId,
-        detail: { kind: "hoplite", mode: "create", threadId: createdId ?? null, httpStatus: res.status, snippet: snippet.slice(0, 220) },
+        detail: { kind: "hoplite", mode: "create", threadId: createdId, httpStatus: res.status },
       };
     }
 
@@ -292,23 +400,19 @@ export async function dispatchToLinkedAccount(
       };
 
       if (effectiveThreadId) {
-        const res = await fetchFn(
-          `${CAPY_API_BASE}/api/v1/threads/${encodeURIComponent(effectiveThreadId)}/message`,
-          {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
-              text: promptText,
-              delivery: input.priority === "urgent" ? "interrupt" : "queue",
-              clientKey: idempotencyKey.slice(0, 64),
-            }),
-          },
-        );
-        const { snippet } = await readSafeSnippet(res);
+        const res = await fetchFn(`${CAPY_API_BASE}/api/v1/threads/${encodeURIComponent(effectiveThreadId)}/message`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            text: promptText,
+            delivery: input.priority === "urgent" ? "interrupt" : "queue",
+            clientKey: idempotencyKey.slice(0, 64),
+          }),
+        });
         if (!res.ok) {
           return {
-            deliveryState: "dispatch_failed",
-            detail: { kind: "capy", mode: "message", httpStatus: res.status, snippet },
+            deliveryState: failureState(res.status),
+            detail: { kind: "capy", mode: "message", httpStatus: res.status },
           };
         }
         return {
@@ -328,28 +432,32 @@ export async function dispatchToLinkedAccount(
           message: promptText,
         }),
       });
-      const { snippet, json } = await readSafeSnippet(res);
       if (!res.ok) {
         return {
-          deliveryState: "dispatch_failed",
-          detail: { kind: "capy", mode: "create", httpStatus: res.status, snippet },
+          deliveryState: failureState(res.status),
+          detail: { kind: "capy", mode: "create", httpStatus: res.status },
         };
       }
-      const createdId = extractThreadId(json);
+      const createdId = extractThreadId(await readJsonObject(res));
+      if (!createdId) {
+        return {
+          deliveryState: "unknown",
+          detail: { kind: "capy", mode: "create", threadId: null, httpStatus: res.status, note: NO_THREAD_ID_NOTE },
+        };
+      }
       return {
         deliveryState: "started",
         externalThreadId: createdId,
-        detail: { kind: "capy", mode: "create", threadId: createdId ?? null, httpStatus: res.status, snippet: snippet.slice(0, 220) },
+        detail: { kind: "capy", mode: "create", threadId: createdId, httpStatus: res.status },
       };
     }
 
     // 5. Grok Bot Routine Webhook
-    const grokMatch = accounts.grokWebhooks.find(
-      (acct) => acct.fields.handle.trim().toLowerCase() === lower,
-    );
+    const grokMatch = accounts.grokWebhooks.find((acct) => acct.fields.handle.trim().toLowerCase() === lower);
     if (grokMatch) {
       const res = await fetchFn(grokMatch.fields.webhookUrl.trim(), {
         method: "POST",
+        signal: AbortSignal.timeout(20000),
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${grokMatch.fields.bearerToken.trim()}`,
@@ -364,11 +472,10 @@ export async function dispatchToLinkedAccount(
           idempotencyKey,
         }),
       });
-      const { snippet } = await readSafeSnippet(res);
       if (!res.ok) {
         return {
-          deliveryState: "dispatch_failed",
-          detail: { kind: "grok-webhook", httpStatus: res.status, snippet },
+          deliveryState: failureState(res.status),
+          detail: { kind: "grok-webhook", httpStatus: res.status },
         };
       }
       return {
@@ -378,9 +485,7 @@ export async function dispatchToLinkedAccount(
     }
 
     // 6. Slack Incoming Webhook nudge (e.g. OpenAI dots)
-    const slackMatch = accounts.slackWebhooks.find(
-      (acct) => acct.fields.handle.trim().toLowerCase() === lower,
-    );
+    const slackMatch = accounts.slackWebhooks.find((acct) => acct.fields.handle.trim().toLowerCase() === lower);
     if (slackMatch) {
       const mention = slackMatch.fields.mention?.trim() ? `${slackMatch.fields.mention.trim()} ` : "";
       const path = slackMatch.fields.webhookPath.trim().replace(/^\/+/, "");
@@ -391,11 +496,10 @@ export async function dispatchToLinkedAccount(
           text: `${mention}[Task ${input.taskId} · ${input.eventKind}] *${input.title}* — ${input.summary.slice(0, 300)} (call Executor \`tasks.get\` for full context)`,
         }),
       });
-      const { snippet } = await readSafeSnippet(res);
       if (!res.ok) {
         return {
-          deliveryState: "dispatch_failed",
-          detail: { kind: "slack-webhook", httpStatus: res.status, snippet },
+          deliveryState: failureState(res.status),
+          detail: { kind: "slack-webhook", httpStatus: res.status },
         };
       }
       return {
@@ -413,10 +517,10 @@ export async function dispatchToLinkedAccount(
     };
   } catch (error) {
     return {
-      deliveryState: "dispatch_failed",
+      deliveryState: "unknown",
       detail: {
         targetHandle: handle,
-        error: error instanceof Error ? error.message : String(error),
+        error: isTimeoutError(error) ? "Transport timeout" : "Unconfirmed transport failure",
       },
     };
   }

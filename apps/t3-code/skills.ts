@@ -2,16 +2,12 @@ import { fileSkill } from "apps/skills";
 
 const SKILL_MD = `---
 name: t3-code
-description: "Orchestrate T3 Code coding & research agents (Antigravity, Claude, Codex, OpenCode, Pi, Perch, Mistral Vibe) across the always-on VPS fleet (lucky-fox, clever-otter): inspect fleet status, discover providers/models/options, list/add projects, search & read threads and git diffs, launch scoped threads in isolated git worktrees, send follow-ups, and stop runaway runs."
+description: "Orchestrate coding and research agents through a T3 Code bridge. Discover environments, providers and models, manage projects, inspect threads and diffs, launch isolated worktrees, send follow-ups and stop runs."
 ---
 
 # T3 Code Fleet Orchestration
 
-Operate T3 Code across the 2 always-on VPS environments through the auth-gated T3 Bridge (\`accountId\` required for account-scoped routers; \`overview\` spans all connected bridges automatically):
-
-- **\`lucky-fox\`** *(default)* — main agent host (Claude, Codex, Antigravity, OpenCode + 78 Bifrost models, Pi + 78 Bifrost models, Perch, Mistral Vibe)
-- **\`clever-otter\`** — secondary VPS (\`infra-fleet\`, \`gpu-ops\`, etc.)
-- **\`noble-meerkat\`** *(Gateway Server)* & **\`omarchy-yoga\`** *(laptop)* — intentionally excluded from \`t3-bridge\` to preserve the ring-fenced security boundary. *(Note: \`lucky-fox\`, \`clever-otter\`, and \`noble-meerkat\` hold server-enforced \`read-only\` (\`orchestration:read\`) T3 linked-environment access to \`omarchy-yoga\` while the laptop's T3 Code app is open; \`t3-bridge\` itself targets only \`lucky-fox\` and \`clever-otter\`.)*
+Use \`overview\` across connected bridges. For account-scoped calls, supply \`accountId\` and choose an authorized environment from that bridge's \`environments.list\`. If the requested host is absent, stop rather than substitute a different host.
 
 ## Tool Map & Guardrails
 
@@ -44,7 +40,7 @@ See **[references/recipes.md](references/recipes.md)** for copy-paste JSON call 
 
 const RECIPES_MD = `# T3 Code Executor Recipes
 
-Replace \`<ACCOUNT_ID>\` with the connected \`t3Bridge\` account ID from \`executor search "" --namespace t3-code\`.
+Replace \`<ACCOUNT_ID>\` with the connected \`t3Bridge\` account ID from \`executor search "" --namespace t3-code\` and \`<ENV>\` with the target from \`environments.list\`. Verify model names and options with \`capabilities.list\`.
 
 ## 1. Fleet-Wide Status Check
 \`\`\`json
@@ -57,7 +53,7 @@ Replace \`<ACCOUNT_ID>\` with the connected \`t3Bridge\` account ID from \`execu
   "path": "tools[\\"t3-code\\"].capabilities.list",
   "input": {
     "accountId": "<ACCOUNT_ID>",
-    "input": {"env": "lucky-fox", "provider": "codex", "maxModels": 10}
+    "input": {"env": "<ENV>", "provider": "codex", "maxModels": 10}
   }
 }
 \`\`\`
@@ -69,7 +65,7 @@ Replace \`<ACCOUNT_ID>\` with the connected \`t3Bridge\` account ID from \`execu
   "input": {
     "accountId": "<ACCOUNT_ID>",
     "input": {
-      "env": "lucky-fox",
+      "env": "<ENV>",
       "projectId": "<PROJECT_ID>",
       "provider": "codex",
       "model": "gpt-6.2-sol",
@@ -88,7 +84,7 @@ Replace \`<ACCOUNT_ID>\` with the connected \`t3Bridge\` account ID from \`execu
 Call \`threads.start\` in parallel on the same \`projectId\` with 3 distinct branches (\`review/opus\`, \`review/codex\`, \`review/gemini\`) using:
 - \`provider: "claudeAgent"\`, \`model: "claude-opus-5-5"\`, \`options: {"effort": "high"}\`
 - \`provider: "codex"\`, \`model: "gpt-6.2-sol"\`, \`options: {"reasoningEffort": "high"}\`
-- \`provider: "antigravity"\`, \`model: "gemini-4-neon"\`, \`options: {"thought_level": "high"}\`
+- \`provider: "antigravity"\`, \`model: "<GEMINI_MODEL>"\`, \`options: {"thought_level": "high"}\`
 
 Then inspect results with \`threads.read\` and \`threads.diff\`.
 
@@ -99,7 +95,7 @@ Then inspect results with \`threads.read\` and \`threads.diff\`.
   "input": {
     "accountId": "<ACCOUNT_ID>",
     "input": {
-      "env": "lucky-fox",
+      "env": "<ENV>",
       "threadId": "<THREAD_ID>",
       "message": "Summarize all findings as JSON.",
       "outputSchema": {
@@ -119,7 +115,7 @@ Then inspect results with \`threads.read\` and \`threads.diff\`.
 \`environments.list\` reports \`tokenExpiresAt\`, \`daysUntilExpiry\`, and \`expiryWarning: true\` when under 14 days.
 To rotate a VPS token, mint a fresh 90-day scoped token on that host with:
 \`t3 auth session issue --scope orchestration:read --scope orchestration:operate --ttl 90d --label "executor-t3-bridge" --json\`
-Update \`~/.secrets/t3-bridge.env\` on \`lucky-fox\` and run \`systemctl --user restart t3-bridge.service\`.
+Update the selected bridge's secret store, reload the bridge and verify expiry with \`environments.list\`. Keep the token out of chat and logs.
 `;
 
 export const t3CodeSkill = fileSkill([

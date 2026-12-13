@@ -3,3 +3,7 @@ package-lock.json
 .DS_Store
 *.log
 dist/
+.amp/in/
+.env
+.env.*
+!.env.example

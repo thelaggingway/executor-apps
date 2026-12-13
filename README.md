@@ -6,6 +6,8 @@ A curated monorepo of self-contained, production-ready custom apps for [Executor
 
 Each directory under `apps/<slug>/` is **100% self-contained** (zero cross-folder runtime imports), so you can deploy or publish any app directly with `executor apps create` / `executor apps deploy`.
 
+The table describes the source in this repository. A hosted installation can enable fewer capabilities. See [Tasks and read-only dashboards](./docs/tasks-operations.md) for the difference between an inbox, a worker and a status view.
+
 ---
 
 ## Included Apps
@@ -65,7 +67,7 @@ All cloud-infrastructure apps (`beam-cloud`, `instabox`, `orble-api`, `tinker`) 
 | :--- | :--- |
 | `node scripts/typecheck-all.mjs` | Installs dependencies (if needed) and runs `tsc --noEmit` across every app under `apps/`. |
 | `node scripts/bump-framework.mjs <version>` | Updates `dependencies.apps` in every `apps/*/package.json` to `<version>`. |
-| `node scripts/leak-check.mjs` | Scans the repository and git history for live Executor IDs, real secret/token prefixes, non-placeholder emails, and local paths (supports `LEAK_CHECK_EXTRA_TERMS`). |
+| `node scripts/leak-check.mjs` | Checks tracked and non-ignored untracked files, paths and Git author/committer emails for common leaks. Set `LEAK_CHECK_EXTRA_TERMS` to a private comma-separated list of deployment names. This does not scan historical file contents. |
 | `node scripts/sync-directory.mjs` | Refreshes `DIRECTORY.md` from `executor apps catalog`, filtering out unnamed/default test publishes and categorizing real community apps. |
 
 ---

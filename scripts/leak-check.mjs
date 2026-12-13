@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -44,7 +44,7 @@ const extraTerms = (process.env.LEAK_CHECK_EXTRA_TERMS ?? "")
 
 for (const term of extraTerms) {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  FORBIDDEN.push({ label: `extra blocked term (${term})`, regex: new RegExp(`\\b${escaped}\\b`, "i") });
+  FORBIDDEN.push({ label: "extra blocked term", regex: new RegExp(escaped, "i") });
 }
 
 const findings = [];
@@ -53,36 +53,46 @@ function checkEmails(sourceLabel, text) {
   for (const match of text.matchAll(EMAIL_REGEX)) {
     const domain = match[1].toLowerCase();
     if (!ALLOWED_EMAIL_DOMAINS.has(domain)) {
-      findings.push(`${sourceLabel} [non-placeholder email] ${match[0]}`);
+      findings.push(`${sourceLabel} [non-placeholder email]`);
     }
   }
 }
 
-function walk(dir) {
+function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      walk(full);
+      yield* walk(full);
       continue;
     }
-    const rel = relative(root, full).replaceAll("\\", "/");
-    if (SKIP_FILES.has(rel)) continue;
-    if (/\.(png|jpg|jpeg|gif|ico|woff2?|tgz|zip)$/i.test(entry.name)) continue;
-
-    const lines = readFileSync(full, "utf8").split("\n");
-    lines.forEach((line, idx) => {
-      for (const rule of FORBIDDEN) {
-        if (rule.regex.test(line)) {
-          findings.push(`${rel}:${idx + 1} [${rule.label}] ${line.trim()}`);
-        }
-      }
-      checkEmails(`${rel}:${idx + 1}`, line);
-    });
+    yield relative(root, full).replaceAll("\\", "/");
   }
 }
 
-walk(root);
+function check(source, text) {
+  for (const rule of FORBIDDEN) {
+    if (rule.regex.test(text)) findings.push(`${source} [${rule.label}]`);
+  }
+  checkEmails(source, text);
+}
+
+// Include untracked candidates and force-added files, never ignored local backups.
+const files = existsSync(join(root, ".git"))
+  ? execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean)
+  : walk(root);
+for (const rel of files) {
+  const full = join(root, rel);
+  const stat = lstatSync(full, { throwIfNoEntry: false });
+  if (!stat || stat.isDirectory()) continue;
+  check("file name", rel);
+  if (stat.isSymbolicLink()) {
+    check("link target", readlinkSync(full));
+    continue;
+  }
+  if (SKIP_FILES.has(rel) || /\.(png|jpg|jpeg|gif|ico|woff2?|tgz|zip)$/i.test(rel)) continue;
+  readFileSync(full, "utf8").split("\n").forEach((line, idx) => check(`${rel}:${idx + 1}`, line));
+}
 
 // Also check git commit author/committer emails when inside a git repo.
 if (existsSync(join(root, ".git"))) {
@@ -93,12 +103,7 @@ if (existsSync(join(root, ".git"))) {
     });
     for (const line of logEmails.split("\n")) {
       if (!line.trim()) continue;
-      checkEmails(`git-log(${line.slice(0, 8)})`, line);
-      for (const rule of FORBIDDEN) {
-        if (rule.regex.test(line)) {
-          findings.push(`git-log(${line.slice(0, 8)}) [${rule.label}] ${line.trim()}`);
-        }
-      }
+      check(`git-log(${line.slice(0, 8)})`, line);
     }
   } catch {
     // Repo may have no commits yet.

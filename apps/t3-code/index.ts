@@ -24,7 +24,7 @@ interface FetchCtx {
   readonly signal: AbortSignal;
 }
 
-const ENV_DESC = "Target T3 Code VPS environment: `lucky-fox` (default) or `clever-otter` (`noble-meerkat` is ring-fenced & detached).";
+const ENV_DESC = "Target T3 Code environment from environments.list on the selected bridge.";
 
 function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
   const sp = new URLSearchParams();
@@ -89,7 +89,7 @@ function createEnvironmentsRouter(account: T3BridgeAccount) {
   return router({
     list: query(
       {
-        description: "Check reachability, T3 server version, environmentId, and scoped token expiry for all 3 VPSes.",
+        description: "Check reachability, T3 server version, environmentId, and scoped token expiry for connected environments.",
         input: object({}),
       },
       (ctx) => bridgeRequest(ctx, account, "GET", "/v1/environments"),
@@ -110,7 +110,7 @@ function createCapabilitiesRouter(account: T3BridgeAccount) {
               "Optional provider filter substring (e.g. `claude`, `codex`, `antigravity`, `opencode`, `pi`, `perch`, `mistral`).",
           }).optional(),
           q: string({
-            description: "Optional model id/name substring filter (e.g. `opus`, `gpt-6`, `gemini-4`, `bifrost`).",
+            description: "Optional model id/name substring filter (e.g. `opus`, `gpt-6`, `gemini-4`).",
           }).optional(),
           maxModels: number({ description: "Max models returned per provider (1-200, default 25)." }).optional(),
         }),
@@ -272,7 +272,7 @@ function createThreadsRouter(account: T3BridgeAccount) {
           }).optional(),
           model: string({
             description:
-              "Exact model slug from `capabilities.list` (e.g. `claude-opus-5-5`, `gpt-6.2-sol`, `gemini-4-neon`).",
+              "Exact model slug from `capabilities.list` for the selected environment and provider.",
             minLength: 1,
           }),
           options: record(json()).optional(),
