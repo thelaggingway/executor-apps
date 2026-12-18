@@ -1,13 +1,56 @@
 # InstaBox — Executor App
 
-A hybrid Executor app for InstaBox cloud Linux sandboxes combining an `overview` dashboard tool, core MCP tools (`mcp.*`), 43 extended REST v1 tools (`rest.*`), and a custom React UI behind a Workspace API key.
+Lets agents connected to [Executor](https://executor.sh) create and run
+[InstaBox](https://instabox.sh) cloud Linux sandboxes. Community app, not an official
+InstaBox or Executor product.
 
-Agents get full sandbox lifecycle control — create, patch, resize, start, stop, wake, fork, restore, inspect logs and metrics, manage ports, files, SSH, desktop access, snapshots, secrets, and GPU queues. By default, deleting snapshots, projects, keys, secrets, or networks is denied upfront, while deleting ephemeral boxes/machines requires interactive `user-approval`.
+It has three parts, plus a bundled `instabox` skill that tells agents how to use them:
 
-### Deploy
+| Part | What it is |
+| :--- | :--- |
+| `overview` | One read-only call: machines and usage for every linked workspace. |
+| `mcp.*` | InstaBox's own hosted MCP tools (`https://api.instabox.sh/mcp`): create, list, exec, read/write files, suspend/resume, snapshots, usage, delete. InstaBox decides the exact list. |
+| `rest.*` | 43 tools on the InstaBox REST API v1, listed below. |
+
+The app page is a read-only React dashboard of the same `overview` data.
+
+### Set up
+
+From the root of this repository, with the `executor` CLI signed in:
 
 ```bash
-executor apps create --name "InstaBox" --files ./apps/instabox
+executor apps create --name "InstaBox" --files ./apps/instabox   # saves the source, prints the app id
+executor apps deploy --app <app-id> --files ./apps/instabox      # builds it and makes it live
 ```
 
-Link your InstaBox Workspace API key in Executor and load the bundled `instabox` skill.
+Then link an InstaBox API key on the app's page in Executor. Create one on the
+[API keys page](https://dashboard.instabox.sh/api-keys) or with
+`instabox keys create --name executor`. Each key reaches one workspace, so link one account per
+workspace. To check it, call `overview` with `{}`.
+
+Every `mcp.*` and `rest.*` call also takes an `accountId`, which picks the workspace.
+
+### REST tools
+
+| Router | Tools |
+| :--- | :--- |
+| `rest.machines` (16) | `patch`, `start`, `stop`, `wake`, `fork`, `restore`, `logs`, `metrics`, `processes`, `disk`, `history`, `history_item`, `usage`, `connection_info`, `keep_awake`, `release_lease` |
+| `rest.workspace` (8) | `templates`, `operation`, `usage`, `usage_machines`, `orgs`, `org`, `gpu_queue`, `stats` |
+| `rest.ports` (4) | `list_all`, `list`, `expose`, `close` |
+| `rest.secrets` (4) | `list_org`, `get_machine`, `select_machine`, `refresh_machine` (names and hosts only, never values) |
+| `rest.ssh` (3) | `list_tokens`, `create_token`, `issue_cert` |
+| `rest.desktop` (3) | `control`, `create_stream`, `stop_stream` |
+| `rest.snapshots` (3) | `get`, `files`, `create` |
+| `rest.files` (2) | `list_or_read`, `upload_url` |
+
+### What agents can do without asking
+
+The defaults are in [`policy.ts`](./policy.ts), which matches on tool names:
+
+- **Denied:** deleting anything other than a machine (snapshots, projects, keys, secrets, networks).
+- **Needs your approval:** deleting a machine.
+- **Runs without asking:** everything else. That includes creating billable machines, running
+  commands, `restore` (overwrites a machine's disks), exposing public ports and issuing SSH tokens.
+
+Edit `policy.ts` before deploying if you want approval on more of these, or link a key with
+fewer scopes (`instabox keys create --help`).
