@@ -12,14 +12,14 @@ This app combines three routers for every linked InstaBox workspace (pass \`acco
 1. **\`tools.instabox.overview\`** — Read-only summary of all linked workspaces (machines + usage). Call with \`{}\` first if you don't know which machine or workspace to target.
 2. **\`tools.instabox.mcp.*\` (core MCP tools)** — Standard lifecycle & daily ops: \`list_machines\`, \`get_machine\`, \`create_machine\`, \`exec\`, \`read_file\`, \`write_file\`, \`suspend_machine\`, \`resume_machine\`, \`list_snapshots\`, \`get_usage\`, \`delete_machine\`.
 3. **\`tools.instabox.rest.*\` (43 extended REST v1 tools)** — Use whenever \`mcp.*\` doesn't cover the operation:
-   - \`rest.machines.*\` — \`patch\` (rename/resize/auto-suspend/networkPolicy), \`start\`, \`stop\`, \`wake\`, \`fork\`, \`restore\`, \`logs\`, \`metrics\`, \`processes\`, \`disk\`, \`history\`, \`keepAwake\`
+   - \`rest.machines.*\` — \`patch\` (rename/resize/auto-suspend/networkPolicy), \`start\`, \`stop\`, \`wake\`, \`fork\`, \`restore\`, \`logs\`, \`metrics\`, \`processes\`, \`disk\`, \`history\`, \`usage\`, \`keep_awake\`
    - \`rest.ports.*\` — expose/manage HTTP ports
    - \`rest.files.*\` — signed file uploads/downloads
    - \`rest.ssh.*\` — SSH tokens/certs
    - \`rest.desktop.*\` — desktop/VNC stream URLs
    - \`rest.snapshots.*\` — inspect/create snapshots
    - \`rest.secrets.*\` — select/refresh org secrets on a box
-   - \`rest.templates.*\`, \`rest.operations.*\`, \`rest.usage.*\`, \`rest.gpu.*\`
+   - \`rest.workspace.*\` — \`templates\`, \`operation\`, \`usage\`, \`usage_machines\`, \`orgs\`, \`org\`, \`gpu_queue\`, \`stats\`
 
 ## Copy-Paste Call Examples
 
