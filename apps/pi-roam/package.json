@@ -1,0 +1,11 @@
+{
+  "name": "pi-roam",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Pi Roam"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.158"
+  }
+}
