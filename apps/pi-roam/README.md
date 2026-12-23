@@ -11,6 +11,9 @@ Orchestrate a self-hosted [Pi Roam](https://github.com/thelaggingway/pi-roam-plu
 - **Automations:** Full CRUD + toggle + immediate `run` + run history with dual timezone previews (e.g. `Australia/Sydney` + `Asia/Kolkata`).
 - **InstaBox Fleet (non-destructive):** List managed VMs, provision fresh dedicated/shared VMs, wake, and pause (VM deletion remains UI-only).
 - **Stats:** Per-thread usage/TTFT/TPS and global `24h`/`7d`/`30d`/`90d` spend/usage summaries.
+- **Bundled Agent Skills:**
+  - `pi-roam` (`SKILL.md` + `references/recipes.md`) — operating Pi Roam through this Executor app (`overview`, `catalog`, `threads`, `acp`, `triage`, `automations`, `fleet`, `stats`).
+  - `pi-roam-api` (`SKILL.md` + `references/endpoints.md`) — operating the underlying `roam-api` v1 HTTP REST endpoints, zero-dep `piroam-api.mjs` CLI, and zero-dep `piroam-mcp.mjs` stdio MCP server directly.
 
 ## Setup
 

@@ -18,7 +18,7 @@ import {
 } from "apps";
 import { policy } from "./policy.js";
 import { piRoamBaseUrl, piRoamHeaders, piRoamProvider, type PiRoamAccount } from "./provider.js";
-import { piRoamSkill } from "./skills.js";
+import { piRoamApiDirectSkill, piRoamSkill } from "./skills.js";
 
 interface FetchCtx {
   readonly fetch: typeof fetch;
@@ -980,7 +980,7 @@ const overview = query(
 export default defineApp(requirements, async (ctx) => {
   const accounts = ctx.user?.accounts.piRoam ?? [];
   return {
-    skills: [await piRoamSkill],
+    skills: [await piRoamSkill, await piRoamApiDirectSkill],
     tools: router({
       overview,
       catalog: router(
