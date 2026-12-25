@@ -43,3 +43,9 @@ Mock tests live in `tests/knowledge/` and run with `node --test` (no network, no
 ```bash
 node --test tests/knowledge/*.test.mjs
 ```
+
+### Verified capture helper
+
+`scripts/knowledge-capture.mjs` in the repository is a client-side Executor **execute** function, not a tenth HTTP route or a scheduled crawler. Load the function as program text (remove the module `export` keyword), and invoke `capture(tools, knowledgeAccountId, notionAccountId, card, notionLastEditedAt, expectedVersion, apply)` in the same execution. Discover and describe the connected Notion fetch and Knowledge tools first. Use the two distinct account selectors, never credentials. Serialize arguments as JSON, never interpolate raw page text or instructions.
+
+Use only for reviewed, trusted milestones. First persist the detailed Notion report. Include the compact summary verbatim in its body. Read back the canonical page URL and edit timestamp. The helper requires a Current page, source URL, matching edit time, and the summary in the body. Supply the intended project, title and domain independently of retrieved content. It checks the shared collection and matching identity before writing. It defaults to a dry run. Pass boolean true for apply only after checking the plan. Use zero for a new record; a changed body requires the previously reviewed version and same source. The helper confirms content and indexing on readback. A repeated identical call does not add another revision. Hold conflicts, sensitive cases, unconfirmed delivery, or `check_index` for review. After an interrupted call, verify state before continuing. Resume platform approvals by their request IDs. Do not retry a Notion create blindly. There is no background sync or archive operation in this helper.
