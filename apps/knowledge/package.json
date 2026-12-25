@@ -1,0 +1,11 @@
+{
+  "name": "knowledge",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Knowledge"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.164"
+  }
+}
