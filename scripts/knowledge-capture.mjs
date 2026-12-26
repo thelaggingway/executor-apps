@@ -22,8 +22,10 @@ export async function capture(tools, accountId, notionAccount, card, revision, e
       text.split('<properties>').length !== 2 || text.split('</properties>').length !== 2 ||
       !contents[1].includes(card.body)) return changed;
   try {
-    // The Notion tool escapes Markdown punctuation in JSON property strings.
-    const meta = JSON.parse(props[1].replace(/\\([:_*|{}\[\]~`])/g,'$1'));
+    // Parse valid JSON first; fall back to unescaping Notion's Markdown-escaped punctuation in property strings.
+    let meta;
+    try { meta = JSON.parse(props[1]); }
+    catch { meta = JSON.parse(props[1].replace(/\\+([:_*|{}\[\]~`])/g,'$1')); }
     if (meta?.State !== 'Current' || (meta.url && meta.url !== card.source)) return changed;
   } catch { return changed; }
   const k = tools.knowledge.knowledge;

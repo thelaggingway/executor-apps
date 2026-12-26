@@ -26,6 +26,8 @@ test('fail closed on fake properties, stale no-op, renamed source and unstable p
  for(const p of ['', '<properties>{}', '<properties>{"State":"Historical"}</properties>', '<properties>{"other":{"State":"Current"}}</properties>']){set(p);assert.equal((await run()).state,'source_changed')}
  set('<properties>{"Name":"a\\:b","State":"Current"}</properties>');
  assert.equal((await run(card,2)).state,'conflict');assert.equal((await run(card,3)).action,'unchanged');
+ set('<properties>{"Source Key":"team-brain\\\\:project\\\\:123","State":"Current"}</properties>');
+ assert.equal((await run(card,3)).action,'unchanged');
  for(const c of [{...card,title:'Other'},{...card,project:'Project  A'},{...card,domain:'Research'}])assert.equal((await run(c)).state,'conflict');
  items=[{...row,id:'different',source:'another',title:'unrelated'},row];assert.equal((await run()).action,'unchanged');items=[row,row];assert.equal((await run()).state,'unstable');
  for(const body of ['AKIA'+'A'.repeat(16),'-----BEGIN '+'PRIVATE KEY-----','eyJ'+'a'.repeat(10)+'.bbb.ccc'])assert.equal((await run({...card,body})).state,'review');
