@@ -20,7 +20,7 @@ import {
   knowledgeProvider,
   type KnowledgeAccount,
 } from "./provider.js";
-import { knowledgeSkill } from "./skills.js";
+import { captureSkill, knowledgeSkill, recallSkill } from "./skills.js";
 
 interface FetchCtx {
   readonly fetch: typeof fetch;
@@ -195,7 +195,7 @@ const requirements = {
 export default defineApp(requirements, async (ctx) => {
   const accounts = ctx.user?.accounts.knowledge ?? [];
   return {
-    skills: [await knowledgeSkill],
+    skills: [await knowledgeSkill, await recallSkill, await captureSkill],
     tools: router(
       {
         knowledge: router(

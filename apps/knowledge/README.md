@@ -2,6 +2,10 @@
 
 Separate Knowledge app for Executor, operating a dedicated Knowledge API (`/x/knowledge/v1`) with a dedicated Bearer `knw_<16 hex>_<43 base64url>` key.
 
+## Portable agent skills
+
+Use `executor skills --app knowledge --name recall` for read-only, cited answers, and `executor skills --app knowledge --name capture` for creation and version-checked changes. The latter includes `--file references/verified-capture.md`. The original `knowledge` overview remains compatible. Use the same app/name pairs via Executor MCP or API. A skill is guidance, not a permission grant: the caller needs the appropriate linked accounts, and modifying shared knowledge also requires Notion access. Local notebook shortcuts are separate.
+
 ## Auth & Boundaries
 
 - **HTTPS origin only**, with the fixed `/x/knowledge/v1` prefix appended (or already present). Path overrides, query strings, fragments, userinfo, non-HTTPS schemes, and redirects are refused; redirects are never followed (`redirect: "manual"`).

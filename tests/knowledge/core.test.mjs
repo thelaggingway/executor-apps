@@ -339,3 +339,20 @@ test("app source has no DELETE route and ships required guidance", () => {
   assert.match(guidance, /one shared collection|shared collection/i);
   assert.equal(guidance.includes("knw_0123456789abcdef"), false);
 });
+
+test('portable recall and capture are registered and embed the audited capture helper', () => {
+  const root = new URL('../../apps/knowledge/', import.meta.url);
+  const skills = readFileSync(new URL('skills.ts', root), 'utf8');
+  const index = readFileSync(new URL('index.ts', root), 'utf8');
+  for (const name of ['recall','capture']) {
+    assert.ok(skills.includes(`name: ${name}\n`));
+    assert.ok(index.includes(`await ${name}Skill`));
+  }
+  const recall = skills.split('const RECALL_MD =')[1].split('const CAPTURE_MD =')[0];
+  assert.ok(recall.includes('documentHistory') && recall.includes('getDocument'));
+  assert.doesNotMatch(recall,/createDocument|updateDocument|requestDeletion/);
+  const ref = JSON.parse(skills.match(/^const CAPTURE_REFERENCE = (.+);$/m)[1]);
+  const helper = readFileSync(new URL('../../scripts/knowledge-capture.mjs',root),'utf8').replace('export async function','async function');
+  assert.equal(ref.split('```js\n')[1].split('\n```')[0],helper);
+  assert.match(skills,/expectedVersion/);
+});
