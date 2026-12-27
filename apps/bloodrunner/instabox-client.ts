@@ -191,7 +191,6 @@ async function apiJson<T>(
     return null as T;
   }
   if (response.status === 401) throw new ProviderError({ reason: "unauthorized", status: 401 });
-  if (response.status === 403) throw new ProviderError({ reason: "forbidden", status: 403 });
   if (response.status === 429) throw new ProviderError({ reason: "rate_limited", status: 429 });
   if (response.status >= 500) throw new ProviderError({ reason: "unavailable", status: response.status });
 
