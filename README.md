@@ -2,7 +2,7 @@
 
 > **Note:** This is an independent community collection of custom apps maintained by [@thelaggingway](https://github.com/thelaggingway). It is not affiliated with the official [`UsefulSoftwareCo/executor-apps`](https://github.com/UsefulSoftwareCo/executor-apps) catalog repository.
 
-A curated monorepo of self-contained, production-ready custom apps for [Executor](https://executor.sh) (`apps@0.0.1-beta.150`).
+A curated monorepo of self-contained, production-ready custom apps for [Executor](https://executor.sh) (`apps@0.0.1-beta.165`).
 
 Each directory under `apps/<slug>/` is **100% self-contained** (zero cross-folder runtime imports), so you can deploy or publish any app directly with `executor apps create` / `executor apps deploy`.
 

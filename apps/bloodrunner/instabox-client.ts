@@ -323,26 +323,36 @@ export async function createEphemeralMachine(
 
   const deadline = Date.now() + (options.readyTimeoutMs ?? 90_000);
   try {
+    let machineFromOp: MachineInfo | null = null;
     if (opId) {
       while (Date.now() < deadline) {
         const cur = await apiJson<{
+          readonly state?: string;
           readonly status?: string;
+          readonly machine?: MachineInfo;
           readonly error?: string | { readonly message?: string };
-        }>(ctx, account, "GET", `/v1/operations/${encodeSeg(opId, "operationId")}`);
-        if (cur.status === "succeeded") break;
-        if (cur.status === "failed" || cur.status === "cancelled") {
+        }>(ctx, account, "GET", `/v1/operations/${encodeSeg(opId, "operationId")}?wait=20s`);
+        const opState = cur.state ?? cur.status;
+        if (opState === "succeeded") {
+          if (cur.machine) machineFromOp = cur.machine;
+          break;
+        }
+        if (opState === "failed" || opState === "cancelled") {
           const reason =
             typeof cur.error === "string"
               ? cur.error
-              : (cur.error?.message ?? `operation ${cur.status}`);
+              : (cur.error?.message ?? `operation ${opState}`);
           throw new Error(`Bloodrunner VM creation failed: ${reason}`);
         }
-        await sleep(1000, ctx.signal);
+        await sleep(500, ctx.signal);
       }
     }
 
-    let machine: MachineInfo | null = null;
-    while (Date.now() < deadline) {
+    let machine: MachineInfo | null =
+      machineFromOp && machineFromOp.state === "running" && machineFromOp.runtime?.ready
+        ? machineFromOp
+        : null;
+    while (!machine && Date.now() < deadline) {
       const m = await apiJson<MachineInfo>(ctx, account, "GET", `/v1/machines/${encodeSeg(machineId, "machineId")}`);
       if (m.state === "running" && m.runtime?.ready) {
         machine = m;
