@@ -165,11 +165,17 @@ async function apiJson<T>(
   account: BloodrunnerAccount,
   method: "GET" | "POST" | "DELETE" | "PATCH",
   path: string,
-  options?: { readonly body?: unknown; readonly idempotent?: boolean; readonly allow404?: boolean },
+  options?: {
+    readonly body?: unknown;
+    readonly idempotent?: boolean;
+    readonly allow404?: boolean;
+    readonly headers?: Record<string, string>;
+  },
 ): Promise<T> {
   const headers: Record<string, string> = {
     ...account.headers(),
     accept: "application/json",
+    ...(options?.headers ?? {}),
   };
   if (options?.idempotent) {
     headers["idempotency-key"] = crypto.randomUUID();
@@ -196,7 +202,7 @@ async function apiJson<T>(
 
   const text = await response.text();
   if (!response.ok) {
-    throw new Error(extractApiError(response.status, text));
+    throw new Error(`[${method} ${path}] ${extractApiError(response.status, text)}`);
   }
   if (text.trim() === "") return { ok: true } as T;
   return JSON.parse(text) as T;
@@ -477,6 +483,8 @@ export async function deleteManagedMachine(
   }
   await apiJson(ctx, account, "DELETE", `/v1/machines/${encodeSeg(machineId, "machineId")}`, {
     allow404: true,
+    idempotent: true,
+    headers: { "X-Confirm-Delete": machineId },
   });
   return { deleted: true, machineId };
 }
