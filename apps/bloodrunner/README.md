@@ -45,6 +45,18 @@ Every ephemeral VM combines:
 
 ---
 
+## Build the Golden Snapshot (`bloodrunnerv2`)
+
+InstaBox snapshots are private per account, so recreate the zero-secret golden snapshot in your own InstaBox account before deploying:
+
+```bash
+./apps/bloodrunner/snapshot/build-snapshot.sh
+```
+
+See **[`SNAPSHOT_RECIPE.md`](./SNAPSHOT_RECIPE.md)** for the full pinned stack, manual step-by-step instructions, smoke tests, upgrade flow, and pitfalls/lessons learned.
+
+---
+
 ## Deploy to Executor
 
 ```bash
