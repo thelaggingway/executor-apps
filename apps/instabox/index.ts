@@ -168,7 +168,7 @@ export default defineApp(requirements, async (ctx) => ({
       {
         title: "InstaBox (REST)",
         description:
-          "Extended InstaBox REST API v1 tools: machine patch/resize/start/stop/wake/fork/restore/logs/metrics/processes/disk/history/keep-awake, ports, signed file uploads, SSH tokens/certs, desktop streams, snapshot inspection/creation, secret selection/refresh, templates, operations, GPU queue, and usage. Each call picks the linked account (workspace) with accountId.",
+          "Extended InstaBox REST API v1 tools (65 tools): full machine create/patch/resize/start/stop/wake/fork/restore/logs/metrics/processes/disk/history/keep-awake/app lifecycle, HTTP & TCP ports, signed file uploads, SSH tokens/certs, desktop streams & state, snapshot inspection/creation, secret selection/refresh, OIDC machine identities, webhooks, GitHub Actions CI jobs/stats, caller/plan flags (me), templates, app templates, operations, GPU queue (list/cancel), and usage. Each call picks the linked account (workspace) with accountId.",
       },
     ),
   }),

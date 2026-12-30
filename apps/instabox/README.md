@@ -10,7 +10,7 @@ It has three parts, plus a bundled `instabox` skill that tells agents how to use
 | :--- | :--- |
 | `overview` | One read-only call: machines and usage for every linked workspace. |
 | `mcp.*` | InstaBox's own hosted MCP tools (`https://api.instabox.sh/mcp`): create, list, exec, read/write files, suspend/resume, snapshots, usage, delete. InstaBox decides the exact list. |
-| `rest.*` | 43 tools on the InstaBox REST API v1, listed below. |
+| `rest.*` | 65 tools on the InstaBox REST API v1, listed below. |
 
 The app page is a read-only React dashboard of the same `overview` data.
 
@@ -34,14 +34,19 @@ Every `mcp.*` and `rest.*` call also takes an `accountId`, which picks the works
 
 | Router | Tools |
 | :--- | :--- |
-| `rest.machines` (16) | `patch`, `start`, `stop`, `wake`, `fork`, `restore`, `logs`, `metrics`, `processes`, `disk`, `history`, `history_item`, `usage`, `connection_info`, `keep_awake`, `release_lease` |
-| `rest.workspace` (8) | `templates`, `operation`, `usage`, `usage_machines`, `orgs`, `org`, `gpu_queue`, `stats` |
-| `rest.ports` (4) | `list_all`, `list`, `expose`, `close` |
+| `rest.machines` (20) | `create`, `patch`, `start`, `stop`, `wake`, `fork`, `restore`, `logs`, `metrics`, `processes`, `disk`, `history`, `history_item`, `usage`, `connection_info`, `keep_awake`, `release_lease`, `sandbox_app_status`, `sandbox_app_open`, `sandbox_app_retry` |
+| `rest.workspace` (11) | `me`, `templates`, `catalog_apps`, `operation`, `usage`, `usage_machines`, `orgs`, `org`, `gpu_queue`, `cancel_gpu_queue`, `stats` |
+| `rest.webhooks` (7) | `list`, `get`, `create`, `update`, `test`, `deliveries`, `retry_delivery` |
+| `rest.ports` (4) | `list_all`, `list`, `expose` (HTTP & raw TCP), `close` |
 | `rest.secrets` (4) | `list_org`, `get_machine`, `select_machine`, `refresh_machine` (names and hosts only, never values) |
+| `rest.identities` (4) | `list_org`, `put_org`, `get_machine`, `select_machine` (OIDC/JWKS machine identities) |
+| `rest.desktop` (4) | `control`, `create_stream`, `stop_stream`, `stream_state` |
 | `rest.ssh` (3) | `list_tokens`, `create_token`, `issue_cert` |
-| `rest.desktop` (3) | `control`, `create_stream`, `stop_stream` |
 | `rest.snapshots` (3) | `get`, `files`, `create` |
+| `rest.ci` (3) | `jobs`, `job`, `stats` (GitHub Actions runner jobs & stats) |
 | `rest.files` (2) | `list_or_read`, `upload_url` |
+
+> Note: Session-only dashboard endpoints (`/v1/orgs/{id}/machine-groups`, `/v1/machines/{id}/integrations`) require user session/bearer auth and are not accepted with `ibk_` API keys.
 
 ### What agents can do without asking
 

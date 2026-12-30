@@ -23,7 +23,7 @@ executor apps install --package "<package-name>" --commit "<commit-sha>" --name 
 | **Beam Cloud** | [`apps/beam-cloud`](./apps/beam-cloud) | Cloud & Compute | Persistent VMs, Desktop GUI automation, Snapshots/Fork, Workspace MCP & REST, Gateway/Pods, Tasks v2, Hosted Inference |
 | **Gemini Notebook** | [`apps/gemini-notebook`](./apps/gemini-notebook) | AI & Knowledge | Google NotebookLM v1 REST client (`notebook.googleapis.com/v1`) |
 | **Hugging Face** | [`apps/huggingface`](./apps/huggingface) | AI & ML | Official HF remote MCP + Hub REST tools |
-| **InstaBox** | [`apps/instabox`](./apps/instabox) | Cloud & Compute | Hybrid MCP + 43 extended REST v1 tools + React dashboard |
+| **InstaBox** | [`apps/instabox`](./apps/instabox) | Cloud & Compute | Hybrid MCP + 65 extended REST v1 tools + React dashboard |
 | **Orble API** | [`apps/orble-api`](./apps/orble-api) | Cloud & Compute | Project-scoped Orble `/v1` + Daytona + E2B REST routers |
 | **Tinker** | [`apps/tinker`](./apps/tinker) | AI & ML | Thinking Machines Tinker REST + OpenAI-compatible endpoints |
 
