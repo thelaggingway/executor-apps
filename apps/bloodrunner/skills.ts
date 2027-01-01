@@ -11,7 +11,7 @@ description: "Main Bloodrunner router for zero-secret ephemeral InstaBox headles
 
 # Bloodrunner — Quick Router & Small-Model Contract
 
-Bloodrunner runs headless browser workloads inside zero-secret, self-deleting InstaBox microVMs booted from the \`bloodrunnerv2\` snapshot.
+Bloodrunner runs headless browser workloads inside zero-secret, self-deleting InstaBox microVMs booted from the \`bloodrunnerv3\` snapshot.
 
 ## Step 0: Mandatory Discovery Preamble (Never Skip)
 

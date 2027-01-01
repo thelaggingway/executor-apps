@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Reproducibly build and save the zero-secret `bloodrunnerv2` InstaBox golden snapshot.
+# Reproducibly build and save the zero-secret `bloodrunnerv3` InstaBox golden snapshot.
 #
 # Usage:
 #   ./apps/bloodrunner/snapshot/build-snapshot.sh
 #
 # Optional environment overrides:
-#   SNAPSHOT_NAME=bloodrunnerv2
+#   SNAPSHOT_NAME=bloodrunnerv3
 #   INSTABOX_BIN=instabox
-#   BLOOD_BROWSER_VERSION=v0.1.6
-#   BLOODWRIGHT_COMMIT=517d7693
+#   BLOOD_BROWSER_VERSION=v0.1.14
+#   BLOODWRIGHT_COMMIT=v0.7.1
 #   VCPUS=2
 #   MEM_MIB=4096
 
@@ -18,10 +18,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 RUNNER_FILE="${APP_DIR}/runner/blood-plan-runner.mjs"
 
-SNAPSHOT_NAME="${SNAPSHOT_NAME:-bloodrunnerv2}"
+SNAPSHOT_NAME="${SNAPSHOT_NAME:-bloodrunnerv3}"
 INSTABOX_BIN="${INSTABOX_BIN:-instabox}"
-BLOOD_BROWSER_VERSION="${BLOOD_BROWSER_VERSION:-v0.1.6}"
-BLOODWRIGHT_COMMIT="${BLOODWRIGHT_COMMIT:-517d7693}"
+BLOOD_BROWSER_VERSION="${BLOOD_BROWSER_VERSION:-v0.1.14}"
+BLOODWRIGHT_COMMIT="${BLOODWRIGHT_COMMIT:-v0.7.1}"
 VCPUS="${VCPUS:-2}"
 MEM_MIB="${MEM_MIB:-4096}"
 BUILDER_NAME="bloodrunner-build-$(date -u +%Y%m%d%H%M%S)"
@@ -113,14 +113,15 @@ fi
 sudo ln -sfn "${CHROME_BIN}" /usr/local/bin/chromium
 sudo ln -sfn "${CHROME_BIN}" /usr/local/bin/google-chrome
 
-# 5. Wire runner package.json (bloodwright-core local link) & profile env
+# 5. Wire runner package.json (bloodwright-core local link + playwright peer) & profile env
 cat > /opt/blood-runner/runner/package.json <<'PKG'
 {
   "name": "blood-plan-runner",
   "private": true,
   "type": "module",
   "dependencies": {
-    "bloodwright-core": "file:/opt/blood-runner/src/bloodwright/packages/bloodwright"
+    "bloodwright-core": "file:/opt/blood-runner/src/bloodwright/packages/bloodwright",
+    "playwright": "^1.66.1"
   }
 }
 PKG
@@ -149,18 +150,20 @@ echo "==> Running in-VM smoke checks..."
 set -euo pipefail
 source /etc/profile.d/blood-runner.sh
 blood-browser --version
+bloodwright --help | head -n 1
 chromium --version
 pdftotext -v 2>&1 | head -n 1
 /opt/blood-runner/venv/bin/python -c "import bloodwright; print(\"python bloodwright OK\")"
+blood-plan-runner version
 blood-plan-runner html2doc <<JSON
 {"format":"pdf","outDir":"/tmp/br-selftest","items":[{"name":"ok","html":"<h1>Bloodrunner OK</h1>"}]}
 JSON
-test -s /tmp/br-selftest/ok.pdf
+test -s /tmp/br-selftest/000_ok.pdf
 rm -rf /tmp/br-selftest
 echo "ALL_SMOKE_CHECKS_PASSED"
 '
 
-DESCRIPTION="Bloodrunner v2.0.0: blood-browser ${BLOOD_BROWSER_VERSION} + bloodwright (${BLOODWRIGHT_COMMIT}, Node/Python) + Playwright Chromium + poppler pdftotext + blood-plan-runner v2.0.0 (${VCPUS}vCPU/${MEM_MIB}MiB zero secrets)"
+DESCRIPTION="Bloodrunner v2.1.0: blood-browser ${BLOOD_BROWSER_VERSION} + bloodwright (${BLOODWRIGHT_COMMIT}, Node/Python) + Playwright Chromium + poppler pdftotext + blood-plan-runner v2.1.0 (${VCPUS}vCPU/${MEM_MIB}MiB zero secrets)"
 
 echo "==> Saving snapshot '${SNAPSHOT_NAME}'..."
 "${INSTABOX_BIN}" snapshot save "${BUILDER_NAME}" \

@@ -1,13 +1,13 @@
 # Bloodrunner (Executor App)
 
-Self-contained Executor app that exposes a golden **InstaBox** snapshot (`bloodrunnerv2`) as a zero-secret, self-deleting headless browser appliance for AI agents and scheduled automations.
+Self-contained Executor app that exposes a golden **InstaBox** snapshot (`bloodrunnerv3`) as a zero-secret, self-deleting headless browser appliance for AI agents and scheduled automations.
 
 Every ephemeral VM combines:
 - **[Blood Browser](https://github.com/context-dot-dev/blood-browser)** — ultra-low-memory native headless browser (CLI, HTTP API, CDP/WebDriver/BiDi, MCP)
 - **[Bloodwright](https://github.com/raihankhan-rk/bloodwright)** — CDP-agnostic Playwright drop-in (Node + Python) and token-efficient ARIA `--interactive --diff` session CLI/daemon
 - **Headless Chromium fallback** — Playwright Chrome for Testing symlinked to `/usr/local/bin/chromium` for pixel-accurate frontend design QA and automatic SPA/anti-bot fallback
 - **Poppler `pdftotext` & `pdfinfo`** — automatic full-text extraction + scanned-PDF detection whenever a URL serves `application/pdf`
-- **Version-controlled [`runner/blood-plan-runner.mjs`](./runner/blood-plan-runner.mjs) (`v2.0.0`)** — unified JSON stdin runner for `batch`, `qa`, `plan`, and `html2doc`
+- **Version-controlled [`runner/blood-plan-runner.mjs`](./runner/blood-plan-runner.mjs) (`v2.1.0`)** — unified JSON stdin runner for `batch`, `qa`, `plan`, and `html2doc`
 
 ---
 
@@ -45,7 +45,7 @@ Every ephemeral VM combines:
 
 ---
 
-## Build the Golden Snapshot (`bloodrunnerv2`)
+## Build the Golden Snapshot (`bloodrunnerv3`)
 
 InstaBox snapshots are private per account, so recreate the zero-secret golden snapshot in your own InstaBox account before deploying:
 
@@ -65,4 +65,4 @@ executor apps create --name "Bloodrunner" --files ./apps/bloodrunner
 executor apps deploy --app <app-id> --files ./apps/bloodrunner
 ```
 
-Connect your scoped InstaBox API key in the Executor app's Accounts tab (`snapshot`: `bloodrunnerv2`).
+Connect your scoped InstaBox API key in the Executor app's Accounts tab (`snapshot`: `bloodrunnerv3`).

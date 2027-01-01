@@ -1,6 +1,6 @@
-# Bloodrunner Snapshot Recipe (`bloodrunnerv2`)
+# Bloodrunner Snapshot Recipe (`bloodrunnerv3`)
 
-InstaBox snapshots are private to the account that created them, so you cannot share a snapshot ID directly across accounts. This document — paired with [`snapshot/build-snapshot.sh`](./snapshot/build-snapshot.sh) and [`runner/blood-plan-runner.mjs`](./runner/blood-plan-runner.mjs) — lets anyone recreate an identical, zero-secret **`bloodrunnerv2`** snapshot in ~3 minutes and avoid the pitfalls discovered while building and stress-testing it.
+InstaBox snapshots are private to the account that created them, so you cannot share a snapshot ID directly across accounts. This document — paired with [`snapshot/build-snapshot.sh`](./snapshot/build-snapshot.sh) and [`runner/blood-plan-runner.mjs`](./runner/blood-plan-runner.mjs) — lets anyone recreate an identical, zero-secret **`bloodrunnerv3`** snapshot in ~3 minutes and avoid the pitfalls discovered while building and stress-testing it.
 
 ---
 
@@ -15,15 +15,15 @@ chmod +x ./apps/bloodrunner/snapshot/build-snapshot.sh
 ./apps/bloodrunner/snapshot/build-snapshot.sh
 ```
 
-By default this builds and saves **`bloodrunnerv2`** (`2 vCPU / 4 GiB`, `minimal` template, zero secrets), verifies every binary and runs a `html2doc` smoke test inside the builder VM, then deletes the builder VM automatically (even on failure).
+By default this builds and saves **`bloodrunnerv3`** (`2 vCPU / 4 GiB`, `minimal` template, zero secrets), verifies every binary and runs a `html2doc` smoke test inside the builder VM, then deletes the builder VM automatically (even on failure).
 
 Environment overrides if you want a custom name, CLI wrapper, or version pin:
 
 ```bash
-SNAPSHOT_NAME=bloodrunnerv2 \
+SNAPSHOT_NAME=bloodrunnerv3 \
 INSTABOX_BIN=instabox \
-BLOOD_BROWSER_VERSION=v0.1.6 \
-BLOODWRIGHT_COMMIT=517d7693 \
+BLOOD_BROWSER_VERSION=v0.1.14 \
+BLOODWRIGHT_COMMIT=v0.7.1 \
 VCPUS=2 MEM_MIB=4096 \
 ./apps/bloodrunner/snapshot/build-snapshot.sh
 ```
@@ -42,12 +42,12 @@ instabox keys create --name bloodrunner-runtime \
 | Component | Location in VM | Pinned Version / Purpose |
 | --- | --- | --- |
 | Base image | InstaBox `minimal` template (`2 vCPU / 4 GiB`) | Lightweight Debian/Ubuntu root (`sizeLocked: true` on save) |
-| **Blood Browser** | `/usr/local/bin/blood-browser` | `v0.1.6` (SHA-256 verified from official release) — ultra-low-RAM primary engine, HTTP API, CLI, `html2doc` (~3–5 ms/doc) |
-| **Bloodwright (Node + CLI)** | `/opt/blood-runner/src/bloodwright` + `/usr/local/bin/bloodwright` | `raihankhan-rk/bloodwright` pinned at `517d7693` — `bloodwright-core` Playwright drop-in + ARIA `--interactive --diff` CLI |
+| **Blood Browser** | `/usr/local/bin/blood-browser` | `v0.1.14` (SHA-256 verified from official release) — ultra-low-RAM primary engine, HTTP API, CLI, `html2doc` (~3–5 ms/doc) |
+| **Bloodwright (Node + CLI)** | `/opt/blood-runner/src/bloodwright` + `/usr/local/bin/bloodwright` | `raihankhan-rk/bloodwright` pinned at `v0.7.1` — `bloodwright-core/compat` Playwright drop-in + warm pool daemon + ARIA `--interactive --diff` CLI |
 | **Bloodwright (Python venv)** | `/opt/blood-runner/venv` | `bloodwright[playwright]` for `tools.bloodrunner.runScript` (`runtime: "python"`) |
 | **Playwright Chromium** | `/opt/blood-runner/pw-browsers` → `/usr/local/bin/chromium` & `/usr/local/bin/google-chrome` | Pixel-accurate frontend QA (`qa`, `plan`) and automatic SPA/anti-bot fallback |
 | **Poppler PDF tools** | `/usr/bin/pdftotext`, `/usr/bin/pdfinfo` | Automatic full-text extraction & scanned-PDF detection for `application/pdf` URLs |
-| **Unified Plan Runner** | `/opt/blood-runner/runner/blood-plan-runner.mjs` → `/usr/local/bin/blood-plan-runner` | `v2.0.0` (copied directly from [`runner/blood-plan-runner.mjs`](./runner/blood-plan-runner.mjs)) |
+| **Unified Plan Runner** | `/opt/blood-runner/runner/blood-plan-runner.mjs` → `/usr/local/bin/blood-plan-runner` | `v2.1.0` (copied directly from [`runner/blood-plan-runner.mjs`](./runner/blood-plan-runner.mjs)) |
 | **Shell Environment** | `/etc/profile.d/blood-runner.sh` | Sets `PLAYWRIGHT_BROWSERS_PATH`, `NODE_PATH`, and `PATH` for non-interactive shells |
 
 ---
@@ -62,18 +62,18 @@ If you prefer to build or customize the snapshot interactively instead of runnin
      --template minimal --vcpus 2 --mem-mib 4096 \
      --no-vault --secrets none --delete-after 30m
    ```
-2. **Install system packages + `blood-browser` `v0.1.6`:**
+2. **Install system packages + `blood-browser` `v0.1.14`:**
    - Install `curl`, `git`, `ca-certificates`, `python3`, `python3-venv`, `poppler-utils`, `gzip`.
    - Download `blood-browser-linux-x64.gz` (or `arm64`) + `SHA256SUMS` from `context-dot-dev/blood-browser` releases, verify checksum, unpack to `/usr/local/bin/blood-browser` (`chmod 0755`).
-3. **Install `bloodwright` (Node + Python) at commit `517d7693`:**
-   - Clone `https://github.com/raihankhan-rk/bloodwright.git` into `/opt/blood-runner/src/bloodwright` and checkout `517d7693`.
+3. **Install `bloodwright` (Node + Python) at `v0.7.1`:**
+   - Clone `https://github.com/raihankhan-rk/bloodwright.git` into `/opt/blood-runner/src/bloodwright` and checkout `v0.7.1`.
    - Install Node deps in `/opt/blood-runner/src/bloodwright/packages/bloodwright` and symlink `/usr/local/bin/bloodwright` to `cli.js`.
    - Create `/opt/blood-runner/venv`, install `/opt/blood-runner/src/bloodwright/python` with `[playwright]` extras.
 4. **Install Playwright Chromium + system libraries into `/opt/blood-runner/pw-browsers`:**
    - Run `PLAYWRIGHT_BROWSERS_PATH=/opt/blood-runner/pw-browsers /opt/blood-runner/venv/bin/playwright install chromium --with-deps`.
    - Symlink the installed `chrome` binary to `/usr/local/bin/chromium` and `/usr/local/bin/google-chrome`.
-5. **Install `blood-plan-runner` (`v2.0.0`) + `/etc/profile.d/blood-runner.sh`:**
-   - Copy [`runner/blood-plan-runner.mjs`](./runner/blood-plan-runner.mjs) to `/opt/blood-runner/runner/blood-plan-runner.mjs` (`chmod 0755`), create `package.json` with `"type": "module"` and `"bloodwright-core": "file:/opt/blood-runner/src/bloodwright/packages/bloodwright"`, run `npm install --omit=dev`, and symlink `/usr/local/bin/blood-plan-runner`.
+5. **Install `blood-plan-runner` (`v2.1.0`) + `/etc/profile.d/blood-runner.sh`:**
+   - Copy [`runner/blood-plan-runner.mjs`](./runner/blood-plan-runner.mjs) to `/opt/blood-runner/runner/blood-plan-runner.mjs` (`chmod 0755`), create `package.json` with `"type": "module"`, `"bloodwright-core": "file:/opt/blood-runner/src/bloodwright/packages/bloodwright"`, and `"playwright": "^1.66.1"`, run `npm install --omit=dev`, and symlink `/usr/local/bin/blood-plan-runner`.
    - Write `/etc/profile.d/blood-runner.sh`:
      ```sh
      export PLAYWRIGHT_BROWSERS_PATH=/opt/blood-runner/pw-browsers
@@ -82,8 +82,8 @@ If you prefer to build or customize the snapshot interactively instead of runnin
      ```
 6. **Verify, clean `/tmp`, save, and delete the builder VM:**
    ```bash
-   instabox snapshot save bloodrunner-builder --name bloodrunnerv2 \
-     --description "Bloodrunner v2.0.0: blood-browser 0.1.6 + bloodwright + Chromium + poppler pdftotext + blood-plan-runner v2"
+   instabox snapshot save bloodrunner-builder --name bloodrunnerv3 \
+     --description "Bloodrunner v2.1.0: blood-browser v0.1.14 + bloodwright v0.7.1 + Chromium + poppler pdftotext + blood-plan-runner v2.1.0"
    instabox rm --yes bloodrunner-builder
    ```
 
@@ -94,7 +94,7 @@ If you prefer to build or customize the snapshot interactively instead of runnin
 Boot a throwaway test VM from your new snapshot and run a quick 4-way check (HTML, PDF, Chromium QA, `html2doc`):
 
 ```bash
-instabox create --name br-smoke --snapshot bloodrunnerv2 \
+instabox create --name br-smoke --snapshot bloodrunnerv3 \
   --no-vault --secrets none --delete-after 10m
 
 # 1. Batch HTML + tables
@@ -111,7 +111,7 @@ JSON'
 instabox rm --yes br-smoke
 ```
 
-You should see `"qualityState": "verified"` on `batch`, a non-empty PDF in `/tmp/smoke-pdf/hello.pdf`, and `0` leftover VMs after `rm`.
+You should see `"qualityState": "verified"` on `batch`, a non-empty PDF in `/tmp/smoke-pdf/000_hello.pdf`, and `0` leftover VMs after `rm`.
 
 ---
 
@@ -143,18 +143,18 @@ Every one of these came from real failures caught during live multi-site stress 
 
 ---
 
-## 6. Upgrading the Snapshot Later (`bloodrunnerv2` → `bloodrunnerv3`)
+## 6. Upgrading the Snapshot Later (`bloodrunnerv3` → `bloodrunnerv4`)
 
 You do **not** need to rebuild from scratch just to bump `blood-plan-runner.mjs` or a package:
 
 1. Boot a zero-secret VM from the current snapshot:
    ```bash
-   instabox create --name br-upgrade --snapshot bloodrunnerv2 \
+   instabox create --name br-upgrade --snapshot bloodrunnerv3 \
      --no-vault --secrets none --delete-after 30m
    ```
 2. Apply your change (e.g., upload updated `runner/blood-plan-runner.mjs` or bump `blood-browser`), run the smoke tests in §4, and clear `/tmp`.
-3. Save as a new versioned snapshot (`instabox snapshot save br-upgrade --name bloodrunnerv3`) and delete `br-upgrade`.
-4. Update the `snapshot` field in your Bloodrunner Executor account to `bloodrunnerv3`, verify `tools.bloodrunner.overview` reports `ready`, then delete the superseded `bloodrunnerv2` snapshot from your dashboard.
+3. Save as a new versioned snapshot (`instabox snapshot save br-upgrade --name bloodrunnerv4`) and delete `br-upgrade`.
+4. Update the `snapshot` field in your Bloodrunner Executor account to `bloodrunnerv4`, verify `tools.bloodrunner.overview` reports `ready`, then delete the superseded `bloodrunnerv3` snapshot from your dashboard.
 
 ---
 

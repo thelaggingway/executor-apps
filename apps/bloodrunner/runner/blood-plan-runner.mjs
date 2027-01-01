@@ -5,11 +5,11 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { chromium } from 'bloodwright-core';
+import { chromium } from 'bloodwright-core/compat';
 
 const execFileAsync = promisify(execFile);
 
-export const RUNNER_VERSION = '2.0.0';
+export const RUNNER_VERSION = '2.1.0';
 const HASH_VERSION = 'v2-single-rep';
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
 

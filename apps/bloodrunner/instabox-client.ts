@@ -6,7 +6,7 @@ import {
   type BloodrunnerAccount,
 } from "./provider.js";
 
-export const RUNNER_CONTRACT_VERSION = "2.0.0";
+export const RUNNER_CONTRACT_VERSION = "2.1.0";
 export const MANAGED_APP_TAG = "bloodrunner";
 export const DEFAULT_TTL_SECONDS = 600;
 export const MIN_TTL_SECONDS = 120;

@@ -139,7 +139,7 @@ const accountIdField = string({
 
 const snapshotField = string({
   description:
-    "Optional snapshot name or ID override (defaults to the account's configured golden snapshot, e.g. bloodrunnerv2).",
+    "Optional snapshot name or ID override (defaults to the account's configured golden snapshot, e.g. bloodrunnerv3).",
 }).optional();
 
 const ttlField = number({
